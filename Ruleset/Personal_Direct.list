@@ -81,8 +81,5 @@ DOMAIN-SUFFIX,imoutoheaven.org
 DOMAIN-SUFFIX,my.microsoftpersonalcontent.com
 DOMAIN-SUFFIX,datacloudmail.ru
 
-# CDN
-DOMAIN-SUFFIX,surrit.com
-
 # Airport
 DOMAIN-KEYWORD,xsus
