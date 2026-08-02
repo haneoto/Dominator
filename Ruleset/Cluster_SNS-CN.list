@@ -1,5 +1,5 @@
 # 针对部分网站显示IP归属地的分流规则
-# anti-ip-attribution surge.list v0.3.1 24db48a4973b31d718703136cfcc2b3621171f36
+# anti-ip-attribution surge.list v0.3.1 11a3ea54ddf29ad5d423afb3282435cba716e67f
 # https://github.com/SunsetMkt/anti-ip-attribution
 # Surge分流规则
 DOMAIN,httpdns.bilivideo.com,REJECT
@@ -210,6 +210,7 @@ DOMAIN-SUFFIX,ws-tct.douyucdn.cn,DIRECT
 DOMAIN-SUFFIX,akm-tct.douyucdn.cn,DIRECT
 DOMAIN-SUFFIX,tx2play1.douyucdn.cn,DIRECT
 DOMAIN-SUFFIX,tc-tct1.douyucdn.cn,DIRECT
+DOMAIN-SUFFIX,ws3.douyucdn.cn,DIRECT
 DOMAIN-SUFFIX,wsproxy.douyu.com,DIRECT
 DOMAIN-SUFFIX,danmuproxy.douyu.com,DIRECT
 DOMAIN-SUFFIX,img.douyucdn.cn,DIRECT
@@ -232,3 +233,5 @@ DOMAIN-SUFFIX,soulapp.cn
 DOMAIN,druidv6.if.qidian.com
 DOMAIN,ptlogin6.qidian.com
 DOMAIN,api.wmpvp.com
+DOMAIN,bbs.mobileapi.hupu.com
+DOMAIN,cmt.ithome.com
