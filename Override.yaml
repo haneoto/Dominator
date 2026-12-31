@@ -1,5 +1,6 @@
 # Clash Party / Sparkle 覆写配置
 
+
 # dns和hosts字段后加!用于覆盖订阅配置中该字段的整个对象，如不加!则递归合并。详见：https://clashparty.org/docs/guide/override/yaml
 
 dns!:
@@ -29,7 +30,11 @@ sniffer:
 
 # 跳过Telegram IP的域名嗅探，官方CIDR列表：https://core.telegram.org/resources/cidr.txt
 
+# 平时只用系统代理不用管fake-ip方面的设置，fake-ip作用于TUN（虚拟网卡）模式。
+
+
 proxy-groups:
+  # 节点选择：
   - name: Proxies
     type: select
     proxies:
@@ -40,6 +45,7 @@ proxy-groups:
       - SG
       - US
     include-all: true
+  # 常用切换分组：
   - name: CDN/DL-Global
     type: select
     proxies:    
@@ -105,6 +111,7 @@ proxy-groups:
     filter: (?i)X]
     exclude-filter: (?i)XSUS
     type: select
+  # 地区节点选择：
   - name: JP
     include-all: true
     filter: (?i)日本|川日|东京|大阪|泉日|埼玉|沪日|深日|JP|Japan
@@ -130,6 +137,7 @@ proxy-groups:
     filter: (?i)美|波特兰|达拉斯|俄勒冈|凤凰城|费利蒙|硅谷|拉斯维加斯|洛杉矶|圣何塞|圣克拉拉|西雅图|芝加哥|US|United States
     exclude-filter: (?i)XSUS|Telus|ATPlus
     type: select
+  # 不常用切换分组：
   - name: AI
     type: select
     proxies:
@@ -171,26 +179,26 @@ proxy-groups:
       - US
     include-all: true
     filter: (?i)越南|Vietnam|泰国|Thailand|印度尼西亚|Indonesia|菲律宾|Philippines|马来西亚|Malaysia|文莱|Brunei|柬埔寨|Kampuchea|老挝|Laos|缅甸|Burma
-  - name: Viki
-    type: select
-    proxies:
-      - US
-      - JP
-      - TW
-      - HK
-      - SG
-    include-all: true            
-  - name: YOUKU
-    type: select
-    proxies:
-      - Proxies
-      - TW
-      - HK
-      - SG
-      - JP            
-      - US
-    include-all: true
-    filter: (?i)越南|Vietnam|泰国|Thailand|印度尼西亚|Indonesia|菲律宾|Philippines|马来西亚|Malaysia|文莱|Brunei|柬埔寨|Kampuchea|老挝|Laos|缅甸|Burma
+  # - name: Viki
+  #   type: select
+  #   proxies:
+  #     - US
+  #     - JP
+  #     - TW
+  #     - HK
+  #     - SG
+  #   include-all: true            
+  # - name: YOUKU
+  #   type: select
+  #   proxies:
+  #     - Proxies
+  #     - TW
+  #     - HK
+  #     - SG
+  #     - JP
+  #     - US
+  #   include-all: true
+  #   filter: (?i)越南|Vietnam|泰国|Thailand|印度尼西亚|Indonesia|菲律宾|Philippines|马来西亚|Malaysia|文莱|Brunei|柬埔寨|Kampuchea|老挝|Laos|缅甸|Burma
   - name: ABEMA
     type: select
     proxies:
@@ -223,6 +231,7 @@ proxy-groups:
     proxies:
       - REJECT
       - PASS
+    # PASS为跳过策略，忽略本项规则继续向下查询。Clash.Meta（mihomo）内核专属特性。
 
 rule-providers:
   Personal_Direct:
@@ -337,20 +346,20 @@ rule-providers:
     interval: 86400
     format: text
     type: http 
-  Site_Viki:
-    url: https://raw.githubusercontent.com/haneoto/Dominator/master/Ruleset/Site_Viki.list
-    path: ./ruleset/Site_Viki.list
-    behavior: classical
-    interval: 86400
-    format: text
-    type: http
-  Site_YOUKU:
-    url: https://raw.githubusercontent.com/haneoto/Dominator/master/Ruleset/Site_YOUKU.list
-    path: ./ruleset/Site_YOUKU.list
-    behavior: classical
-    interval: 86400
-    format: text
-    type: http 
+  # Site_Viki:
+  #   url: https://raw.githubusercontent.com/haneoto/Dominator/master/Ruleset/Site_Viki.list
+  #   path: ./ruleset/Site_Viki.list
+  #   behavior: classical
+  #   interval: 86400
+  #   format: text
+  #   type: http
+  # Site_YOUKU:
+  #   url: https://raw.githubusercontent.com/haneoto/Dominator/master/Ruleset/Site_YOUKU.list
+  #   path: ./ruleset/Site_YOUKU.list
+  #   behavior: classical
+  #   interval: 86400
+  #   format: text
+  #   type: http
   Region_JP:
     url: https://raw.githubusercontent.com/haneoto/Dominator/master/Ruleset/Region_JP.list
     path: ./ruleset/Region_JP.list
@@ -394,7 +403,7 @@ rule-providers:
     format: text
     type: http                                   
   Site_Telegram:
-    url: https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Clash/Telegram/Telegram.list
+    url: https://raw.githubusercontent.com/haneoto/Dominator/master/Ruleset/Site_Telegram.list
     path: ./ruleset/Site_Telegram.list
     behavior: classical
     interval: 86400
@@ -402,24 +411,44 @@ rule-providers:
     type: http 
 
 rules:
+  # 个人置顶规则，方便增补修正：
   - "RULE-SET,Personal_Direct,DIRECT"
   - "RULE-SET,Personal_Reject,REJECT"
   - "RULE-SET,Personal_Proxy,Proxies"
+  # 拦截：
   - "RULE-SET,Cluster_Reject,Reject"
-  - "GEOSITE,category-httpdns-cn,Reject" 
-  - "RULE-SET,Cluster_Local,DIRECT"  
+  # https://github.com/Cats-Team/AdRules
+  - "GEOSITE,category-httpdns-cn,Reject"
+  # https://github.com/MetaCubeX/meta-rules-dat/blob/meta/geo/geosite/classical/category-httpdns-cn.list
+  # 直连： 
+  - "RULE-SET,Cluster_Local,DIRECT"
+  # Cluster_Local规则来源：https://github.com/blackmatrix7/ios_rule_script/tree/master/rule/Clash/Lan  
   - "RULE-SET,Region_CN,DIRECT"
+  # Region_CN规则来源：
+  # https://github.com/ConnersHua/RuleGo/blob/master/Surge/Ruleset/Direct.list
+  # https://github.com/ConnersHua/RuleGo/blob/master/Surge/Ruleset/Direct%2B.list
+  # 细分规则（“Region_XX”内为需要强制指定地区的网站）：
   - "RULE-SET,Cluster_AI,AI"
+  # https://raw.githubusercontent.com/ConnersHua/RuleGo/refs/heads/master/Surge/Ruleset/Extra/AI.list
   - "RULE-SET,Cluster_Microsoft,Microsoft"
+  # Cluster_Microsoft规则来源：
+  # https://ruleset.skk.moe/Clash/non_ip/microsoft_cdn.txt
+  # https://ruleset.skk.moe/Clash/non_ip/microsoft.txt
   - "RULE-SET,Cluster_CDN.DL-Global,CDN/DL-Global"
+  # 走代理的静态CDN资源/文件下载链接域名，可用于低倍率节点或回避高倍率节点。
+  # Cluster_CDN.DL-Global规则来源：Sukka的CND&Download规则+个人补充
+  # https://ruleset.skk.moe/Clash/domainset/cdn.txt
+  # https://ruleset.skk.moe/Clash/non_ip/cdn.txt
+  # https://ruleset.skk.moe/Clash/domainset/download.txt
+  # https://ruleset.skk.moe/Clash/non_ip/download.txt
   - "RULE-SET,Site_bilibili-CN.HMT,bilibili-CN/HMT"
   - "RULE-SET,Site_IQ,IQ"
   - "RULE-SET,Site_YouTube,YouTube"
   - "RULE-SET,Site_Netflix,Netflix" 
   - "RULE-SET,Site_Amazon,Amazon"     
   - "RULE-SET,Site_WeTV,WeTV" 
-  - "RULE-SET,Site_Viki,Viki" 
-  - "RULE-SET,Site_YOUKU,YOUKU"
+  # - "RULE-SET,Site_Viki,Viki" 
+  # - "RULE-SET,Site_YOUKU,YOUKU"
   - "RULE-SET,Site_AbemaTV,ABEMA"
   - "RULE-SET,Site_X,X"
   - "RULE-SET,Site_Telegram,Telegram"
@@ -428,9 +457,21 @@ rules:
   - "RULE-SET,Region_HK,HK"
   - "RULE-SET,Region_SG,SG"
   - "RULE-SET,Cluster_SNS-CN,SNS-CN"
+  # Cluster_SNS-CN规则来源：https://github.com/SunsetMkt/anti-ip-attribution/blob/main/generated/surge.list
+  # 兜底规则组合：
+  # 因为最后使用了GeoIP分流大陆网站，所以需要走代理的规则可尽量完善，避免不必要的DNS解析。
+  # 未匹配规则的请求会先进行本地解析DNS查询IP是否匹配GeoIP-CN，未命中时再走兜底策略=代理（走代理时由远程节点服务器进行DNS解析，与本地DNS设置无关）。
+  # 注意上方的规则集中不应有未加no-resolve的IP类规则，否则会触发本地DNS解析。
   - "GEOSITE,geolocation-cn,DIRECT"
+  # 常见大陆站点域名，清单：https://github.com/MetaCubeX/meta-rules-dat/blob/meta/geo/geosite/classical/geolocation-cn.list
+  # GEOSITE规则为Clash.Meta（mihomo）内核专属特性。此条规则可去除，交给后面的GeoIP-CN判断。
   - "GEOSITE,tld-!cn,Proxies"
+  # 非大陆顶级域名，清单：https://github.com/MetaCubeX/meta-rules-dat/blob/meta/geo/geosite/classical/tld-!cn.list
   - "GEOSITE,geolocation-!cn,Proxies"
+  # 常见非大陆站点域名，清单：https://github.com/MetaCubeX/meta-rules-dat/blob/meta/geo/geosite/classical/geolocation-!cn.list
 #  - "GEOIP,CN,DIRECT,no-resolve"
+  # GEOIP,CN后面如果加上no-resolve只匹配纯IP请求，不解析域名。不加no-resolve会对域名解析后查询。
+  # 如使用精简版GeoIP-CN数据库（https://github.com/Hackl0us/GeoIP2-CN），应确保配置和规则集中未使用其他GeoIP规则（如：geoip:telegram）。
   - "GEOIP,CN,DIRECT"
   - "MATCH,Proxies"
+  # 兜底策略=代理

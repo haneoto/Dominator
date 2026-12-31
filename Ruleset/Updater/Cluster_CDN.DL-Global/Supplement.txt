@@ -17,11 +17,11 @@ DOMAIN,cc3001.dmm.co.jp
 # Gofile
 DOMAIN-SUFFIX,gofile.io
 
+# PikPak
+DOMAIN-SUFFIX,mypikpak.com
+
 # Others
 DOMAIN-SUFFIX,ai18.pics
 DOMAIN-SUFFIX,idol69.net
-
-# PikPak
-DOMAIN-SUFFIX,mypikpak.com
 
 ## Sukka规则
