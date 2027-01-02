@@ -1,4 +1,4 @@
-// FlClash / Sparkle（Clash Party）覆写脚本，兼容 mihomo / Concord 内核
+// Sparkle / Clash Party / FlClash 覆写脚本，兼容 mihomo / Concord 内核
 // 入口为 main(config)，接收订阅配置对象并返回修改后的对象；脚本在订阅配置下载后、应用内覆写前执行。
 // 合并语义：对象用 Object.assign 合并，数组与需整体替换的对象直接赋值。
 // 注意：应用内 DNS 覆写项优先级高于本脚本，在应用内设置 DNS 会覆盖此处配置。
