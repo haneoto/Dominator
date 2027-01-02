@@ -45,8 +45,6 @@ nameserverPolicy:
     - quic://223.6.6.6:853
     - https://120.53.53.53/dns-query
 
-hosts:
-  doh.apad.pro: 220.185.184.17
 
 
 

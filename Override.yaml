@@ -4,10 +4,63 @@
 # dns和hosts字段后加!用于覆盖订阅配置中该字段的整个对象，如不加!则递归合并。详见：https://clashparty.org/docs/guide/override/yaml
 
 dns!:
+  enable: true
+  ipv6: false
+  enhanced-mode: fake-ip
+  fake-ip-range: 198.18.0.1/16
+  fake-ip-filter:
+    - '+.lan'
+    - '+.localdomain'
+    - '+.local'
+    - '+.localhost'
+    - '+.home.arpa'
+    - '+.msftconnecttest.com'
+    - '+.msftncsi.com'
+    - 'time.*.com'
+    - 'ntp.*.com'
+    - '+.ntp.org.cn'
+    - '+.pool.ntp.org'
+    - '+.ntp.aliyun.com'
+    - 'ntp.tencent.com'
+    - '+.stun.*.*'
+    - 'localhost.ptlogin2.qq.com'
+    - 'localhost.sec.qq.com'
+    - '+.market.xiaomi.com'
   prefer-h3: false
   direct-nameserver-follow-policy: true
+  default-nameserver:
+    - quic://223.5.5.5:853
+    - tls://223.5.5.5:853
+    - tls://1.12.12.12:853
+  nameserver:
+    - https://1.1.1.1/dns-query#Proxies
+    - https://208.67.222.222/dns-query#Proxies
+  proxy-server-nameserver:
+    - quic://223.5.5.5:853
+    - https://1.12.12.12/dns-query
+  direct-nameserver:
+    - quic://223.6.6.6:853
+    - https://120.53.53.53/dns-query
   nameserver-policy:
-    rule-set:Personal_Direct,Region_CN:
+    'geosite:private':
+      - system
+    'geosite:category-ads-all': rcode://success
+    'geosite:alibaba,aliyun,youku':
+      - quic://223.5.5.5:853
+      - quic://223.6.6.6:853
+    'geosite:tencent,qcloud,bilibili,xiaomi':
+      - https://1.12.12.12/dns-query
+      - https://120.53.53.53/dns-query
+    'geosite:bytedance':
+      - 180.184.1.1
+      - 180.184.2.2
+    'geosite:baidu,iqiyi':
+      - quic://223.5.5.5:853
+      - https://1.12.12.12/dns-query
+    'geosite:cn,microsoft,apple':
+      - quic://223.5.5.5:853
+      - https://1.12.12.12/dns-query
+    'rule-set:Personal_Direct,Region_CN':
       - quic://223.5.5.5:853
       - https://1.12.12.12/dns-query
 
