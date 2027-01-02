@@ -90,15 +90,6 @@ proxy-groups:
       - HK
       - SG
       - US
-  - name: Netflix
-    type: select
-    proxies:
-      - Proxies
-      - JP
-      - TW
-      - HK
-      - SG
-      - US
   - name: SNS-CN
     type: select
     proxies:    
@@ -172,6 +163,15 @@ proxy-groups:
       - HK
       - TW
       - SG
+  - name: Netflix
+    type: select
+    proxies:
+      - Proxies
+      - JP
+      - TW
+      - HK
+      - SG
+      - US
   # - name: WeTV
   #   type: select
   #   proxies:
