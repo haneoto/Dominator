@@ -106,6 +106,9 @@ function main(config) {
 
   // 平时只用系统代理不用管 fake-ip 方面的设置，fake-ip 作用于 TUN（虚拟网卡）模式。
 
+  // 代理组图标：Koolson/Qure 彩色图标集（FlClash / mihomo 的 icon 字段接受图片 URL）
+  const ICON_BASE = 'https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/';
+
   config['proxy-groups'] = [
     // 节点选择：
     {
@@ -113,6 +116,7 @@ function main(config) {
       type: 'select',
       proxies: ['Low-rate', 'JP', 'TW', 'HK', 'SG', 'US'],
       'include-all': true,
+      icon: ICON_BASE + 'Proxy.png',
     },
     // 常用切换分组：
     {
@@ -120,6 +124,7 @@ function main(config) {
       type: 'select',
       proxies: ['Low-rate', 'Proxies', 'PASS', 'DIRECT', 'JP', 'US', 'TW', 'HK', 'SG'],
       'include-all': true,
+      icon: ICON_BASE + 'Download.png',
     },
     {
       name: 'bilibili-CN/HMT',
@@ -127,6 +132,7 @@ function main(config) {
       proxies: ['DIRECT', 'TW', 'HK', 'PASS'],
       'include-all': true,
       filter: '(?i)澳门|Macao|MO',
+      icon: ICON_BASE + 'bilibili.png',
     },
     {
       name: 'IQ',
@@ -135,17 +141,20 @@ function main(config) {
       'include-all': true,
       filter:
         '(?i)越南|Vietnam|泰国|Thailand|印度尼西亚|Indonesia|菲律宾|Philippines|马来西亚|Malaysia|文莱|Brunei|柬埔寨|Kampuchea|老挝|Laos|缅甸|Burma',
+      icon: ICON_BASE + 'iQIYI.png',
     },
     {
       name: 'YouTube',
       type: 'select',
       proxies: ['Proxies', 'Low-rate', 'JP', 'TW', 'HK', 'SG', 'US'],
+      icon: ICON_BASE + 'YouTube.png',
     },
     {
       name: 'SNS-CN',
       type: 'select',
       proxies: ['DIRECT', 'Proxies', 'JP', 'TW', 'HK', 'SG', 'US'],
       'include-all': true,
+      icon: ICON_BASE + 'Domestic.png',
     },
     {
       name: 'Low-rate',
@@ -153,6 +162,7 @@ function main(config) {
       filter: '(?i)X]',
       'exclude-filter': '(?i)XSUS',
       type: 'select',
+      icon: ICON_BASE + 'Speedtest.png',
     },
     // 地区节点选择：
     {
@@ -161,6 +171,7 @@ function main(config) {
       filter: '(?i)日本|川日|东京|大阪|泉日|埼玉|沪日|深日|JP|Japan',
       'exclude-filter': '(?i)XSUS',
       type: 'select',
+      icon: ICON_BASE + 'Japan.png',
     },
     {
       name: 'TW',
@@ -168,6 +179,7 @@ function main(config) {
       filter: '(?i)台|新北|彰化|TW|Taiwan',
       'exclude-filter': '(?i)XSUS',
       type: 'select',
+      icon: ICON_BASE + 'Taiwan.png',
     },
     {
       name: 'HK',
@@ -175,6 +187,7 @@ function main(config) {
       filter: '(?i)港|HK|hk|Hong Kong|HongKong|hongkong',
       'exclude-filter': '(?i)XSUS',
       type: 'select',
+      icon: ICON_BASE + 'Hong_Kong.png',
     },
     {
       name: 'SG',
@@ -182,6 +195,7 @@ function main(config) {
       filter: '(?i)新加坡|坡|狮城|SG|Singapore',
       'exclude-filter': '(?i)XSUS',
       type: 'select',
+      icon: ICON_BASE + 'Singapore.png',
     },
     {
       name: 'US',
@@ -190,6 +204,7 @@ function main(config) {
         '(?i)美|波特兰|达拉斯|俄勒冈|凤凰城|费利蒙|硅谷|拉斯维加斯|洛杉矶|圣何塞|圣克拉拉|西雅图|芝加哥|US|United States',
       'exclude-filter': '(?i)XSUS|Telus|ATPlus',
       type: 'select',
+      icon: ICON_BASE + 'United_States.png',
     },
     // 不常用切换分组：
     {
@@ -197,22 +212,26 @@ function main(config) {
       type: 'select',
       proxies: ['US', 'JP', 'TW', 'HK', 'SG', 'Proxies'],
       'include-all': true,
+      icon: ICON_BASE + 'AI.png',
     },
     {
       name: 'Microsoft',
       type: 'select',
       proxies: ['DIRECT', 'Proxies', 'JP', 'US', 'HK', 'TW', 'SG'],
       'include-all': true,
+      icon: ICON_BASE + 'Microsoft.png',
     },
     {
       name: 'Amazon',
       type: 'select',
       proxies: ['Proxies', 'JP', 'US', 'HK', 'TW', 'SG'],
+      icon: ICON_BASE + 'Amazon.png',
     },
     {
       name: 'Netflix',
       type: 'select',
       proxies: ['Proxies', 'JP', 'TW', 'HK', 'SG', 'US'],
+      icon: ICON_BASE + 'Netflix.png',
     },
     // 已停用：WeTV / Viki / YOUKU
     {
@@ -221,24 +240,28 @@ function main(config) {
       proxies: ['Proxies', 'JP'],
       'include-all': true,
       filter: '(?i)日本|川日|东京|大阪|泉日|埼玉|沪日|深日|JP|Japan',
+      icon: ICON_BASE + 'AbemaTV.png',
     },
     {
       name: 'X',
       type: 'select',
       proxies: ['Proxies', 'JP', 'TW', 'HK', 'US', 'SG'],
       'include-all': true,
+      icon: ICON_BASE + 'X.png',
     },
     {
       name: 'Telegram',
       type: 'select',
       proxies: ['Proxies', 'SG', 'JP', 'TW', 'HK', 'US'],
       'include-all': true,
+      icon: ICON_BASE + 'Telegram.png',
     },
     {
       name: 'Reject',
       type: 'select',
       proxies: ['REJECT', 'PASS'],
       // PASS 为跳过策略，忽略本项规则继续向下查询。Clash.Meta（mihomo）内核专属特性。
+      icon: ICON_BASE + 'Reject.png',
     },
   ];
 

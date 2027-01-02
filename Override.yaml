@@ -91,8 +91,10 @@ sniffer:
 
 
 proxy-groups:
+  # 代理组图标：Koolson/Qure 彩色图标集（mihomo 的 icon 字段接受图片 URL）
   # 节点选择：
   - name: Proxies
+    icon: https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Proxy.png
     type: select
     proxies:
       - Low-rate
@@ -104,6 +106,7 @@ proxy-groups:
     include-all: true
   # 常用切换分组：
   - name: CDN/DL-Global
+    icon: https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Download.png
     type: select
     proxies:    
       - Low-rate
@@ -117,6 +120,7 @@ proxy-groups:
       - SG     
     include-all: true
   - name: bilibili-CN/HMT
+    icon: https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/bilibili.png
     type: select
     proxies:
       - DIRECT
@@ -126,6 +130,7 @@ proxy-groups:
     include-all: true
     filter: (?i)澳门|Macao|MO   
   - name: IQ
+    icon: https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/iQIYI.png
     type: select
     proxies:
       - TW    
@@ -134,6 +139,7 @@ proxy-groups:
     include-all: true
     filter: (?i)越南|Vietnam|泰国|Thailand|印度尼西亚|Indonesia|菲律宾|Philippines|马来西亚|Malaysia|文莱|Brunei|柬埔寨|Kampuchea|老挝|Laos|缅甸|Burma
   - name: YouTube
+    icon: https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/YouTube.png
     type: select
     proxies:
       - Proxies
@@ -144,6 +150,7 @@ proxy-groups:
       - SG
       - US
   - name: SNS-CN
+    icon: https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Domestic.png
     type: select
     proxies:    
       - DIRECT
@@ -155,38 +162,45 @@ proxy-groups:
       - US      
     include-all: true
   - name: Low-rate
+    icon: https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Speedtest.png
     include-all: true
     filter: (?i)X]
     exclude-filter: (?i)XSUS
     type: select
   # 地区节点选择：
   - name: JP
+    icon: https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Japan.png
     include-all: true
     filter: (?i)日本|川日|东京|大阪|泉日|埼玉|沪日|深日|JP|Japan
     exclude-filter: (?i)XSUS
     type: select
   - name: TW
+    icon: https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Taiwan.png
     include-all: true
     filter: (?i)台|新北|彰化|TW|Taiwan
     exclude-filter: (?i)XSUS
     type: select
   - name: HK
+    icon: https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Hong_Kong.png
     include-all: true
     filter: (?i)港|HK|hk|Hong Kong|HongKong|hongkong
     exclude-filter: (?i)XSUS
     type: select
   - name: SG
+    icon: https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Singapore.png
     include-all: true
     filter: (?i)新加坡|坡|狮城|SG|Singapore
     exclude-filter: (?i)XSUS
     type: select
   - name: US
+    icon: https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/United_States.png
     include-all: true
     filter: (?i)美|波特兰|达拉斯|俄勒冈|凤凰城|费利蒙|硅谷|拉斯维加斯|洛杉矶|圣何塞|圣克拉拉|西雅图|芝加哥|US|United States
     exclude-filter: (?i)XSUS|Telus|ATPlus
     type: select
   # 不常用切换分组：
   - name: AI
+    icon: https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/AI.png
     type: select
     proxies:
       - US
@@ -197,6 +211,7 @@ proxy-groups:
       - Proxies      
     include-all: true      
   - name: Microsoft
+    icon: https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Microsoft.png
     type: select
     proxies:
       - DIRECT
@@ -208,6 +223,7 @@ proxy-groups:
       - SG      
     include-all: true 
   - name: Amazon
+    icon: https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Amazon.png
     type: select
     proxies:
       - Proxies
@@ -217,6 +233,7 @@ proxy-groups:
       - TW
       - SG
   - name: Netflix
+    icon: https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Netflix.png
     type: select
     proxies:
       - Proxies
@@ -257,6 +274,7 @@ proxy-groups:
   #   include-all: true
   #   filter: (?i)越南|Vietnam|泰国|Thailand|印度尼西亚|Indonesia|菲律宾|Philippines|马来西亚|Malaysia|文莱|Brunei|柬埔寨|Kampuchea|老挝|Laos|缅甸|Burma
   - name: ABEMA
+    icon: https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/AbemaTV.png
     type: select
     proxies:
       - Proxies
@@ -264,6 +282,7 @@ proxy-groups:
     include-all: true
     filter: (?i)日本|川日|东京|大阪|泉日|埼玉|沪日|深日|JP|Japan
   - name: X
+    icon: https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/X.png
     type: select
     proxies:
       - Proxies
@@ -274,6 +293,7 @@ proxy-groups:
       - SG
     include-all: true
   - name: Telegram
+    icon: https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Telegram.png
     type: select
     proxies:
       - Proxies
@@ -284,6 +304,7 @@ proxy-groups:
       - US
     include-all: true
   - name: Reject
+    icon: https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Reject.png
     type: select
     proxies:
       - REJECT
