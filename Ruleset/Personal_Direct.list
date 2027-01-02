@@ -1,5 +1,7 @@
 # Reject white list
 DOMAIN-SUFFIX,l.qq.com
+# 优酷广告 SSP：放行以避免播放器首屏等待广告请求超时；广告素材由其它规则拦截
+DOMAIN,yk-ssp.ad.youku.com
 
 # Process
 PROCESS-NAME,qbittorrent.exe
