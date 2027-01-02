@@ -2,7 +2,8 @@
 // 节点域名解析：按订阅原始 hosts 改写节点 server（精确 > +. > . > *，支持链式映射），
 // 丢弃指向本地 dns.listen 的代理 DNS，提取私有 DNS 写入 proxy-server-nameserver-policy，
 // 并保留命中节点域名的 fake-ip-filter 条目。
-// Sparkle / Clash Party 需在「应用设置」中关闭「接管 DNS 设置」（controlDns）和「接管域名嗅探设置」（controlSniff），否则会覆盖本脚本的 dns / sniffer 配置。
+// Sparkle / Clash Party 需在「应用设置」中关闭「接管 DNS 设置」（controlDns）、「接管域名嗅探设置」（controlSniff）
+// 以及「接管 TUN 设置」（controlTun，若该版本提供），否则会覆盖本脚本的 dns / sniffer / tun 配置。
 
 function main(config) {
   // 快照订阅原始 dns / hosts / proxies，供节点域名解析处理使用
@@ -15,7 +16,9 @@ function main(config) {
     enable: true,
     ipv6: false,
     'enhanced-mode': 'fake-ip',
-    'fake-ip-range': '198.18.0.1/16',
+    // /15 比 /16 多一倍 fake-ip 池；改动会作废已持久化的 fake-ip 缓存（profile.store-fake-ip）
+    'fake-ip-range': '198.18.0.1/15',
+    'cache-algorithm': 'arc',
     'fake-ip-filter': [
       '+.lan',
       '+.localdomain',
@@ -37,23 +40,24 @@ function main(config) {
       '+.market.xiaomi.com',
     ],
     'prefer-h3': false,
+    'respect-rules': false,
     'direct-nameserver-follow-policy': true,
     'default-nameserver': [
-      'quic://223.5.5.5:853',
-      'tls://223.5.5.5:853',
-      'tls://1.12.12.12:853',
+      'quic://223.5.5.5:853#DIRECT',
+      'tls://223.5.5.5:853#DIRECT',
+      'tls://1.12.12.12:853#DIRECT',
     ],
     nameserver: [
       'https://1.1.1.1/dns-query#Proxies',
       'https://208.67.222.222/dns-query#Proxies',
     ],
     'proxy-server-nameserver': [
-      'quic://223.5.5.5:853',
-      'https://1.12.12.12/dns-query',
+      'quic://223.5.5.5:853#DIRECT',
+      'https://1.12.12.12/dns-query#DIRECT',
     ],
     'direct-nameserver': [
-      'quic://223.6.6.6:853',
-      'https://120.53.53.53/dns-query',
+      'quic://223.6.6.6:853#DIRECT',
+      'https://120.53.53.53/dns-query#DIRECT',
     ],
     // 以上本地 DNS 分流仅对直连与非代理域名生效，代理域名直接走远程解析。
     // nameserver-policy 整体替换
@@ -88,8 +92,11 @@ function main(config) {
   // hosts：整体替换为空对象
   config.hosts = {};
 
+  // 过滤订阅混入的信息节点（剩余流量 / 套餐到期 / 官网 等）
+  var usableProxies = filterJunkProxies(originalProxies);
+
   // 节点域名解析：处理订阅的本地 DNS 监听 / hosts 改写 / 私有 DNS
-  applyNodeDomainDns(config, originalDns, originalHosts, originalProxies);
+  applyNodeDomainDns(config, originalDns, originalHosts, usableProxies);
 
   // sniffer 深合并，skip-dst-address 数组整体替换
   config.sniffer = Object.assign({}, config.sniffer, {
@@ -113,165 +120,244 @@ function main(config) {
 
   // 跳过 Telegram IP 的域名嗅探，官方 CIDR 列表：https://core.telegram.org/resources/cidr.txt
 
+  // 内核通用参数（订阅一般不带，缺省值偏保守）
+  config['unified-delay'] = true;
+  config['tcp-concurrent'] = true;
+  config['keep-alive-interval'] = 60;
+
+  // profile 深合并：保留订阅 / 应用已有字段，只补持久化选项
+  config.profile = Object.assign({}, config.profile, {
+    'store-selected': true,
+    'store-fake-ip': true,
+  });
+
+  // NTP：TUN 下系统时间漂移会导致 TLS 失败；write-to-system: false 不改系统时间
+  config.ntp = {
+    enable: true,
+    'write-to-system': false,
+    server: 'ntp.aliyun.com',
+    port: 123,
+    interval: 360,
+  };
+
+  // TUN 参数深合并：enable 交给应用的 TUN 开关，脚本只调参数。
+  // stack: mips 是 mihomo 自研栈（需较新内核，加载报错就改回 gvisor 或 mixed）；
+  // congestion-controller 仅 stack: mips 生效（cubic / reno / bbr / bbr3）；
+  // auto-redirect 仅 Linux 支持，这里不设。
+  config.tun = Object.assign({}, config.tun, {
+    stack: 'mips',
+    'congestion-controller': 'bbr3',
+    'auto-route': true,
+    'auto-detect-interface': true,
+    'strict-route': true,
+    'dns-hijack': ['any:53', 'tcp://any:53'],
+  });
+
   // 平时只用系统代理不用管 fake-ip 方面的设置，fake-ip 作用于 TUN（虚拟网卡）模式。
 
   // 代理组图标：Koolson/Qure 彩色图标集（FlClash / Sparkle 的 icon 字段接受图片 URL）
   var ICON_BASE = 'https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/';
 
+  // 策略组通用字段（mihomo）：
+  // url / timeout：组内节点测速目标与单次超时；max-failed-times：连续失败多少次后标记异常；
+  // empty-fallback：include-all + filter 匹配不到节点（或过滤后为空）时的兜底，
+  // 只能填单个 proxy 名（REJECT / DIRECT 等），不能填策略组；不填时内核缺省为 COMPATIBLE。
+  var TEST_URL = 'https://captive.apple.com';
+  var EXCLUDE_TYPE = 'direct|reject|rejectdrop|pass|rematch|dns|compatible';
+
+  function selectGroup(name, icon, extra) {
+    var group = {
+      name: name,
+      type: 'select',
+      url: TEST_URL,
+      timeout: 5000,
+      'max-failed-times': 3,
+      'empty-fallback': 'REJECT',
+      icon: ICON_BASE + icon,
+    };
+    if (extra) {
+      for (var key in extra) {
+        if (Object.prototype.hasOwnProperty.call(extra, key)) group[key] = extra[key];
+      }
+    }
+    return group;
+  }
+
+  // url-test 自动选择组：lazy 只在被使用时测速，tolerance 抑制延迟抖动导致的频繁切换
+  function autoGroup(name, icon, filter, excludeFilter) {
+    var group = {
+      name: name,
+      type: 'url-test',
+      url: TEST_URL,
+      interval: 600,
+      timeout: 5000,
+      lazy: true,
+      tolerance: 30,
+      'max-failed-times': 3,
+      'empty-fallback': 'REJECT',
+      'include-all': true,
+      'exclude-type': EXCLUDE_TYPE,
+      hidden: true,
+      icon: ICON_BASE + icon,
+    };
+    if (filter) group.filter = filter;
+    if (excludeFilter) group['exclude-filter'] = excludeFilter;
+    return group;
+  }
+
+  // 地区 / 倍率 / 家宽过滤正则（mihomo 侧由 regexp2 解析，支持 (?i) 与环视）
+  var EXCLUDE_XSUS = '(?i)XSUS';
+  var FILTER_JP = '(?i)日本|川日|东京|大阪|泉日|埼玉|沪日|深日|JP|Japan';
+  var FILTER_TW = '(?i)台|新北|彰化|TW|Taiwan';
+  var FILTER_HK = '(?i)港|HK|hk|Hong Kong|HongKong|hongkong';
+  var FILTER_SG = '(?i)新加坡|坡|狮城|SG|Singapore';
+  var FILTER_US =
+    '(?i)美|波特兰|达拉斯|俄勒冈|凤凰城|费利蒙|硅谷|拉斯维加斯|洛杉矶|圣何塞|圣克拉拉|西雅图|芝加哥|US|United States';
+  var EXCLUDE_US = '(?i)XSUS|Telus|ATPlus';
+  // 倍率 / 家宽分类（借自 AIsouler/MyClash）：
+  // low 先排除「剩|期」信息行与「客户端|软件|下载」类名称；high 匹配 2x 及以上；home 匹配家宽 / 原生 IP
+  var FILTER_LOW =
+    '(?i)(^(?!.*(?:剩|期)).*(?:(?<![\\d.])0(\\.[0-5]|[*×✕✖⨯⨉x倍]))|(?:[*×✕✖⨯⨉x]0(?:\\s|$))|^(?!.*(?:客户端|软件)).*下载|低倍|实验性|(?<![A-Za-z])free(?![A-Za-z]))';
+  var FILTER_HIGH =
+    '(?i)(?:[*×✕✖⨯⨉x](?:[2-9]\\d*|[1-9]\\d+)(?:\\.\\d+)?)|(?:(?<![\\d.])(?:[2-9]\\d*|[1-9]\\d+)(?:\\.\\d+)?(?:倍|[*×✕✖⨯⨉x]))';
+  var FILTER_HOME = '(?i)(家宽|住宅|原生\\s*IP|家庭宽带|\\bISP\\b|\\bRES\\b|residential)';
+
   config['proxy-groups'] = [
     // 节点选择：
-    {
-      name: 'Proxies',
-      type: 'select',
-      proxies: ['Low-rate', 'JP', 'TW', 'HK', 'SG', 'US'],
+    selectGroup('Proxies', 'Proxy.png', {
+      proxies: ['Low-rate', 'JP', 'TW', 'HK', 'SG', 'US', 'Low-multiplier', 'High-multiplier', 'Home-IP'],
       'include-all': true,
-      icon: ICON_BASE + 'Proxy.png',
-    },
+      'exclude-type': EXCLUDE_TYPE,
+    }),
     // 常用切换分组：
-    {
-      name: 'CDN/DL-Global',
-      type: 'select',
-      proxies: ['Low-rate', 'Proxies', 'PASS', 'DIRECT', 'JP', 'US', 'TW', 'HK', 'SG'],
+    selectGroup('CDN/DL-Global', 'Download.png', {
+      proxies: ['Low-rate', 'Low-multiplier', 'Proxies', 'PASS', 'DIRECT', 'JP', 'US', 'TW', 'HK', 'SG'],
       'include-all': true,
-      icon: ICON_BASE + 'Download.png',
-    },
-    {
-      name: 'bilibili-CN/HMT',
-      type: 'select',
+      'exclude-type': EXCLUDE_TYPE,
+    }),
+    selectGroup('bilibili-CN/HMT', 'bilibili.png', {
       proxies: ['DIRECT', 'TW', 'HK', 'PASS'],
       'include-all': true,
       filter: '(?i)澳门|Macao|MO',
-      icon: ICON_BASE + 'bilibili.png',
-    },
-    {
-      name: 'IQ',
-      type: 'select',
+      'exclude-type': EXCLUDE_TYPE,
+    }),
+    selectGroup('IQ', 'iQIYI.png', {
       proxies: ['TW', 'SG', 'HK'],
       'include-all': true,
       filter:
         '(?i)越南|Vietnam|泰国|Thailand|印度尼西亚|Indonesia|菲律宾|Philippines|马来西亚|Malaysia|文莱|Brunei|柬埔寨|Kampuchea|老挝|Laos|缅甸|Burma',
-      icon: ICON_BASE + 'iQIYI.png',
-    },
-    {
-      name: 'YouTube',
-      type: 'select',
+      'exclude-type': EXCLUDE_TYPE,
+    }),
+    selectGroup('YouTube', 'YouTube.png', {
       proxies: ['Proxies', 'Low-rate', 'JP', 'TW', 'HK', 'SG', 'US'],
-      icon: ICON_BASE + 'YouTube.png',
-    },
-    {
-      name: 'SNS-CN',
-      type: 'select',
+    }),
+    selectGroup('SNS-CN', 'Domestic.png', {
       proxies: ['DIRECT', 'Proxies', 'JP', 'TW', 'HK', 'SG', 'US'],
       'include-all': true,
-      icon: ICON_BASE + 'Domestic.png',
-    },
-    {
-      name: 'Low-rate',
+      'exclude-type': EXCLUDE_TYPE,
+    }),
+    selectGroup('Low-rate', 'Speedtest.png', {
       'include-all': true,
       filter: '(?i)X]',
-      'exclude-filter': '(?i)XSUS',
-      type: 'select',
-      icon: ICON_BASE + 'Speedtest.png',
-    },
-    // 地区节点选择：
-    {
-      name: 'JP',
+      'exclude-filter': EXCLUDE_XSUS,
+      'exclude-type': EXCLUDE_TYPE,
+    }),
+    // 倍率 / 家宽分类组（按节点名解析，不依赖订阅命名约定）：
+    selectGroup('Low-multiplier', 'Available.png', {
       'include-all': true,
-      filter: '(?i)日本|川日|东京|大阪|泉日|埼玉|沪日|深日|JP|Japan',
-      'exclude-filter': '(?i)XSUS',
-      type: 'select',
-      icon: ICON_BASE + 'Japan.png',
-    },
-    {
-      name: 'TW',
+      filter: FILTER_LOW,
+      'exclude-type': EXCLUDE_TYPE,
+    }),
+    selectGroup('High-multiplier', 'Airport.png', {
       'include-all': true,
-      filter: '(?i)台|新北|彰化|TW|Taiwan',
-      'exclude-filter': '(?i)XSUS',
-      type: 'select',
-      icon: ICON_BASE + 'Taiwan.png',
-    },
-    {
-      name: 'HK',
+      filter: FILTER_HIGH,
+      'exclude-type': EXCLUDE_TYPE,
+    }),
+    selectGroup('Home-IP', 'Home.png', {
       'include-all': true,
-      filter: '(?i)港|HK|hk|Hong Kong|HongKong|hongkong',
-      'exclude-filter': '(?i)XSUS',
-      type: 'select',
-      icon: ICON_BASE + 'Hong_Kong.png',
-    },
-    {
-      name: 'SG',
+      filter: FILTER_HOME,
+      'exclude-type': EXCLUDE_TYPE,
+    }),
+    // 地区节点选择：每个地区一个 select，首个成员是该地区的 url-test 自动选择组（hidden），
+    // 既能让该地区自动选最快，也能手动指定节点。
+    autoGroup('JP-自动选择', 'Japan.png', FILTER_JP, EXCLUDE_XSUS),
+    selectGroup('JP', 'Japan.png', {
       'include-all': true,
-      filter: '(?i)新加坡|坡|狮城|SG|Singapore',
-      'exclude-filter': '(?i)XSUS',
-      type: 'select',
-      icon: ICON_BASE + 'Singapore.png',
-    },
-    {
-      name: 'US',
+      filter: FILTER_JP,
+      'exclude-filter': EXCLUDE_XSUS,
+      'exclude-type': EXCLUDE_TYPE,
+      proxies: ['JP-自动选择'],
+    }),
+    autoGroup('TW-自动选择', 'Taiwan.png', FILTER_TW, EXCLUDE_XSUS),
+    selectGroup('TW', 'Taiwan.png', {
       'include-all': true,
-      filter:
-        '(?i)美|波特兰|达拉斯|俄勒冈|凤凰城|费利蒙|硅谷|拉斯维加斯|洛杉矶|圣何塞|圣克拉拉|西雅图|芝加哥|US|United States',
-      'exclude-filter': '(?i)XSUS|Telus|ATPlus',
-      type: 'select',
-      icon: ICON_BASE + 'United_States.png',
-    },
+      filter: FILTER_TW,
+      'exclude-filter': EXCLUDE_XSUS,
+      'exclude-type': EXCLUDE_TYPE,
+      proxies: ['TW-自动选择'],
+    }),
+    autoGroup('HK-自动选择', 'Hong_Kong.png', FILTER_HK, EXCLUDE_XSUS),
+    selectGroup('HK', 'Hong_Kong.png', {
+      'include-all': true,
+      filter: FILTER_HK,
+      'exclude-filter': EXCLUDE_XSUS,
+      'exclude-type': EXCLUDE_TYPE,
+      proxies: ['HK-自动选择'],
+    }),
+    autoGroup('SG-自动选择', 'Singapore.png', FILTER_SG, EXCLUDE_XSUS),
+    selectGroup('SG', 'Singapore.png', {
+      'include-all': true,
+      filter: FILTER_SG,
+      'exclude-filter': EXCLUDE_XSUS,
+      'exclude-type': EXCLUDE_TYPE,
+      proxies: ['SG-自动选择'],
+    }),
+    autoGroup('US-自动选择', 'United_States.png', FILTER_US, EXCLUDE_US),
+    selectGroup('US', 'United_States.png', {
+      'include-all': true,
+      filter: FILTER_US,
+      'exclude-filter': EXCLUDE_US,
+      'exclude-type': EXCLUDE_TYPE,
+      proxies: ['US-自动选择'],
+    }),
     // 不常用切换分组：
-    {
-      name: 'AI',
-      type: 'select',
-      proxies: ['US', 'JP', 'TW', 'HK', 'SG', 'Proxies'],
+    selectGroup('AI', 'AI.png', {
+      proxies: ['US', 'JP', 'TW', 'HK', 'SG', 'Proxies', 'Home-IP'],
       'include-all': true,
-      icon: ICON_BASE + 'AI.png',
-    },
-    {
-      name: 'Microsoft',
-      type: 'select',
+      'exclude-type': EXCLUDE_TYPE,
+    }),
+    selectGroup('Microsoft', 'Microsoft.png', {
       proxies: ['DIRECT', 'Proxies', 'JP', 'US', 'HK', 'TW', 'SG'],
       'include-all': true,
-      icon: ICON_BASE + 'Microsoft.png',
-    },
-    {
-      name: 'Amazon',
-      type: 'select',
-      proxies: ['Proxies', 'JP', 'US', 'HK', 'TW', 'SG'],
-      icon: ICON_BASE + 'Amazon.png',
-    },
-    {
-      name: 'Netflix',
-      type: 'select',
-      proxies: ['Proxies', 'JP', 'TW', 'HK', 'SG', 'US'],
-      icon: ICON_BASE + 'Netflix.png',
-    },
+      'exclude-type': EXCLUDE_TYPE,
+    }),
+    selectGroup('Amazon', 'Amazon.png', {
+      proxies: ['Proxies', 'JP', 'US', 'HK', 'TW', 'SG', 'Home-IP'],
+    }),
+    selectGroup('Netflix', 'Netflix.png', {
+      proxies: ['Proxies', 'JP', 'TW', 'HK', 'SG', 'US', 'Home-IP'],
+    }),
     // 已停用：WeTV / Viki / YOUKU
-    {
-      name: 'ABEMA',
-      type: 'select',
+    selectGroup('ABEMA', 'AbemaTV.png', {
       proxies: ['Proxies', 'JP'],
       'include-all': true,
-      filter: '(?i)日本|川日|东京|大阪|泉日|埼玉|沪日|深日|JP|Japan',
-      icon: ICON_BASE + 'AbemaTV.png',
-    },
-    {
-      name: 'X',
-      type: 'select',
+      filter: FILTER_JP,
+      'exclude-type': EXCLUDE_TYPE,
+    }),
+    selectGroup('X', 'X.png', {
       proxies: ['Proxies', 'JP', 'TW', 'HK', 'US', 'SG'],
       'include-all': true,
-      icon: ICON_BASE + 'X.png',
-    },
-    {
-      name: 'Telegram',
-      type: 'select',
+      'exclude-type': EXCLUDE_TYPE,
+    }),
+    selectGroup('Telegram', 'Telegram.png', {
       proxies: ['Proxies', 'SG', 'JP', 'TW', 'HK', 'US'],
       'include-all': true,
-      icon: ICON_BASE + 'Telegram.png',
-    },
-    {
-      name: 'Reject',
-      type: 'select',
+      'exclude-type': EXCLUDE_TYPE,
+    }),
+    selectGroup('Reject', 'Reject.png', {
       proxies: ['REJECT', 'PASS'],
       // PASS 为跳过策略，忽略本项规则继续向下查询。Clash.Meta（mihomo）内核专属特性。
-      icon: ICON_BASE + 'Reject.png',
-    },
+    }),
   ];
 
   // GLOBAL：替代内核内置 GLOBAL 以设置图标；成员由上方分组自动生成，增删分组无需手动同步。
@@ -280,14 +366,13 @@ function main(config) {
   for (var i = 0; i < config['proxy-groups'].length; i++) {
     globalProxies.push(config['proxy-groups'][i].name);
   }
-  config['proxy-groups'].push({
-    name: 'GLOBAL',
-    type: 'select',
-    icon: ICON_BASE + 'Global.png',
-    hidden: true,
-    proxies: globalProxies,
-    'include-all': true,
-  });
+  config['proxy-groups'].push(
+    selectGroup('GLOBAL', 'Global.png', {
+      hidden: true,
+      proxies: globalProxies,
+      'include-all': true,
+    })
+  );
 
   // rule-providers 深合并：保留订阅中已有的其他 provider
   config['rule-providers'] = Object.assign({}, config['rule-providers'], {
@@ -533,9 +618,34 @@ function main(config) {
     'GEOIP,CN,DIRECT',
     'MATCH,Proxies',
     // 兜底策略 = 代理
+    // mihomo 的 match() 在「命中规则但末端节点不支持 UDP」时会 continue 到下一条规则，
+    // 全部落空后返回 DIRECT；这里把落空的 UDP 直接拒绝，避免静默直连。
+    // REJECT 的 SupportUDP 为 true 且 ListenPacketContext 立即返回空包，应用可马上回落 TCP。
+    'NETWORK,UDP,REJECT',
   ];
 
   return config;
+}
+
+// --- 订阅信息节点过滤 ---
+
+// 借自 AIsouler/MyClash 的 global_exclude_filter：订阅常在 proxies 里混入「剩余流量 / 套餐到期 / 官网」
+// 等信息节点，它们会出现在 include-all 组里，还可能被地区 filter 误命中（推广文案带地名）。
+// 注意 @ 与 \.com 偏宽（少数订阅用 @ 分隔节点名），若误杀节点从正则里删掉这两项即可。
+// 只处理 config.proxies；若订阅用 proxy-providers 提供节点，这里不生效。
+var JUNK_NODE_PATTERN =
+  /(群|返利|循环|官网|客服|网站|网址|获取|订阅|流量|到期|机场|下次|版本|官址|过期|已用|联系|邮箱|工单|贩卖|通知|倒卖|防止|地址|电报|频道|无法|说明|提示|访问|支持|教程|关注|更新|作者|加入|超时|收藏|优惠|福利|邀请|好友|失联|选择|剩余|公益|发布|DIZTNA|通路|登录|定时|渠道|牢记|永久|余额|阁下|本站|刷新|导航|建议|重置|以下|过滤|⚠️|@|t\.me\/\+|\bexpire\b|\bhttps?:\/\/|\.com|\btraffic\b)/i;
+
+function filterJunkProxies(proxies) {
+  if (!Array.isArray(proxies) || proxies.length === 0) return proxies;
+  var kept = [];
+  for (var i = 0; i < proxies.length; i++) {
+    var proxy = proxies[i];
+    if (proxy && typeof proxy.name === 'string' && JUNK_NODE_PATTERN.test(proxy.name)) continue;
+    kept.push(proxy);
+  }
+  // 全部命中（异常订阅）时回退原列表，避免把节点清空
+  return kept.length > 0 ? kept : proxies;
 }
 
 // --- 节点域名解析处理（移植自 AIsouler/MyClash 的 DNS 与 hosts 处理流程） ---
