@@ -107,7 +107,7 @@ function main(config) {
   // 平时只用系统代理不用管 fake-ip 方面的设置，fake-ip 作用于 TUN（虚拟网卡）模式。
 
   // 代理组图标：Koolson/Qure 彩色图标集（FlClash / mihomo 的 icon 字段接受图片 URL）
-  const ICON_BASE = 'https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/';
+  var ICON_BASE = 'https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/';
 
   config['proxy-groups'] = [
     // 节点选择：
@@ -266,12 +266,16 @@ function main(config) {
   ];
 
   // GLOBAL：替代内核内置 GLOBAL 以设置图标；成员由上方分组自动生成，增删分组无需手动同步。
+  var globalProxies = ['DIRECT', 'REJECT'];
+  for (var i = 0; i < config['proxy-groups'].length; i++) {
+    globalProxies.push(config['proxy-groups'][i].name);
+  }
   config['proxy-groups'].push({
     name: 'GLOBAL',
     type: 'select',
     icon: ICON_BASE + 'Global.png',
     hidden: true,
-    proxies: ['DIRECT', 'REJECT', ...config['proxy-groups'].map((group) => group.name)],
+    proxies: globalProxies,
     'include-all': true,
   });
 
