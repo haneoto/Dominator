@@ -25,6 +25,8 @@
 
 - **[Clash Party 覆写运行逻辑](https://clashparty.org/docs/guide/override/yaml)**
 - **[Clash Party 常用覆写脚本/示例](https://github.com/mihomo-party-org/override-hub)**
+- **[AIsouler/MyClash](https://github.com/AIsouler/MyClash)**
+- **[IvanSolis1989/Smart-Config-Kit](https://github.com/IvanSolis1989/Smart-Config-Kit)**
 
 ### Loon / Quantumult X 相关资源
 
