@@ -1,8 +1,8 @@
 // Sparkle / Clash Party / FlClash 覆写脚本，兼容 mihomo / Concord 内核
-// 入口为 main(config)，接收订阅配置对象并返回修改后的对象；脚本在订阅配置下载后、应用内覆写前执行。
-// 合并语义：对象用 Object.assign 合并，数组与需整体替换的对象直接赋值。
-// 注意：应用内 DNS 覆写项优先级高于本脚本，在应用内设置 DNS 会覆盖此处配置。
-// Sparkle 需在「应用设置」中关闭「接管 DNS 设置」（controlDns）和「接管域名嗅探设置」（controlSniff），否则会覆盖本脚本的 dns / sniffer 配置。
+// 节点域名解析：按订阅原始 hosts 改写节点 server（精确 > +. > . > *，支持链式映射），
+// 丢弃指向本地 dns.listen 的代理 DNS，提取私有 DNS 写入 proxy-server-nameserver-policy，
+// 并保留命中节点域名的 fake-ip-filter 条目。
+// Sparkle / Clash Party 需在「应用设置」中关闭「接管 DNS 设置」（controlDns）和「接管域名嗅探设置」（controlSniff），否则会覆盖本脚本的 dns / sniffer 配置。
 
 function main(config) {
   // 快照订阅原始 dns / hosts / proxies，供节点域名解析处理使用
