@@ -63,7 +63,6 @@ function main(config) {
     // nameserver-policy 整体替换
     'nameserver-policy': {
       'geosite:private': ['system'],
-      'geosite:category-ads-all': 'rcode://success',
       'geosite:alibaba,aliyun,youku': [
         'quic://223.5.5.5:853',
         'quic://223.6.6.6:853',
