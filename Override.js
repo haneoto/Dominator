@@ -4,6 +4,11 @@
 // 注意：应用内 DNS 覆写项优先级高于本脚本，在应用内设置 DNS 会覆盖此处配置。
 
 function main(config) {
+  // 快照订阅原始 dns / hosts / proxies，供节点域名解析处理使用
+  var originalDns = config.dns || {};
+  var originalHosts = config.hosts || {};
+  var originalProxies = Array.isArray(config.proxies) ? config.proxies : [];
+
   // DNS：整体替换订阅中的 dns 对象
   config.dns = {
     enable: true,
@@ -81,6 +86,9 @@ function main(config) {
 
   // hosts：整体替换为空对象
   config.hosts = {};
+
+  // 节点域名解析：处理订阅的本地 DNS 监听 / hosts 改写 / 私有 DNS
+  applyNodeDomainDns(config, originalDns, originalHosts, originalProxies);
 
   // sniffer 深合并，skip-dst-address 数组整体替换
   config.sniffer = Object.assign({}, config.sniffer, {
@@ -527,4 +535,904 @@ function main(config) {
   ];
 
   return config;
+}
+
+// --- 节点域名解析处理（移植自 AIsouler/MyClash 的 DNS 与 hosts 处理流程） ---
+
+function objectEntries(obj) {
+  var result = [];
+  if (!obj || typeof obj !== 'object') return result;
+  var keys = Object.keys(obj);
+  for (var i = 0; i < keys.length; i++) result.push([keys[i], obj[keys[i]]]);
+  return result;
+}
+
+// 常见公共 DNS IP 列表（IPv6 经 canonicalIp 归一化后匹配）
+var commonDnsIps = Object.create(null);
+(function () {
+  var list = [
+    // 国内
+    '223.5.5.5',
+    '223.6.6.6',
+    '2400:3200::1',
+    '2400:3200:baba::1',
+    '119.29.29.29',
+    '119.28.28.28',
+    '182.254.116.116',
+    '182.254.118.118',
+    '1.12.12.12',
+    '120.53.53.53',
+    '2402:4e00::',
+    '2402:4e00:1::',
+    '114.114.114.114',
+    '114.114.115.115',
+    '114.114.114.119',
+    '114.114.115.119',
+    '114.114.114.110',
+    '114.114.115.110',
+    '180.76.76.76',
+    '2400:da00::6666',
+    '1.2.4.8',
+    '210.2.4.8',
+    '2001:dc7:1000::1',
+    '101.226.4.6',
+    '218.30.118.6',
+    '123.125.81.6',
+    '140.207.198.6',
+    '2400:8800:1::6',
+    '2400:8800:2::6',
+    '180.184.1.1',
+    '180.184.2.2',
+    '117.50.11.11',
+    '117.50.22.22',
+    '52.80.66.66',
+    '117.50.10.10',
+    '52.80.52.52',
+    '117.50.60.30',
+    '52.80.60.30',
+    '2400:7fc0:849e:200::4',
+    '2404:c2c0:85d8:901::4',
+    '2400:7fc0:849e:200::8',
+    '2404:c2c0:85d8:901::8',
+    '101.6.6.6',
+    '2001:da8::666',
+    '240c::6666',
+    '240c::6644',
+    '202.141.162.123',
+    '202.141.178.13',
+    '101.101.101.101',
+    '101.102.103.104',
+    '2001:de4::101',
+    '2001:de4::102',
+    // 国外
+    '1.1.1.1',
+    '1.0.0.1',
+    '1.1.1.2',
+    '1.0.0.2',
+    '1.1.1.3',
+    '1.0.0.3',
+    '2606:4700:4700::1111',
+    '2606:4700:4700::1001',
+    '2606:4700:4700::1112',
+    '2606:4700:4700::1002',
+    '2606:4700:4700::1113',
+    '2606:4700:4700::1003',
+    '8.8.8.8',
+    '8.8.4.4',
+    '2001:4860:4860::8888',
+    '2001:4860:4860::8844',
+    '2001:4860:4860::6464',
+    '2001:4860:4860::64',
+    '9.9.9.9',
+    '9.9.9.10',
+    '9.9.9.11',
+    '149.112.112.9',
+    '149.112.112.10',
+    '149.112.112.11',
+    '149.112.112.112',
+    '2620:fe::fe',
+    '2620:fe::9',
+    '2620:fe::10',
+    '2620:fe::11',
+    '208.67.222.222',
+    '208.67.220.220',
+    '208.67.222.123',
+    '208.67.220.123',
+    '146.112.41.2',
+    '146.112.41.3',
+    '146.112.41.4',
+    '146.112.41.5',
+    '2620:119:35::35',
+    '2620:119:53::53',
+    '2620:119:35::123',
+    '2620:119:53::123',
+    '2620:119:fc::2',
+    '2620:119:fc::3',
+    '2620:119:fc::4',
+    '2620:119:fc::5',
+    '2620:0:ccc::2',
+    '2620:0:ccd::2',
+    '94.140.14.14',
+    '94.140.15.15',
+    '94.140.14.15',
+    '94.140.15.16',
+    '94.140.14.140',
+    '94.140.14.141',
+    '2a10:50c0::ad1:ff',
+    '2a10:50c0::ad2:ff',
+    '2a10:50c0::bad1:ff',
+    '2a10:50c0::bad2:ff',
+    '2a10:50c0::1:ff',
+    '2a10:50c0::2:ff',
+    '76.76.2.0',
+    '76.76.2.1',
+    '76.76.2.2',
+    '76.76.2.3',
+    '76.76.2.4',
+    '76.76.2.5',
+    '76.76.2.11',
+    '76.76.10.0',
+    '76.76.10.1',
+    '76.76.10.2',
+    '76.76.10.3',
+    '76.76.10.4',
+    '76.76.10.5',
+    '76.76.10.11',
+    '76.76.19.19',
+    '76.223.122.150',
+    '2606:1a40::',
+    '2606:1a40::1',
+    '2606:1a40::2',
+    '2606:1a40::3',
+    '2606:1a40::4',
+    '2606:1a40::5',
+    '2606:1a40::11',
+    '2606:1a40:1::',
+    '2606:1a40:1::1',
+    '2606:1a40:1::2',
+    '2606:1a40:1::3',
+    '2606:1a40:1::4',
+    '2606:1a40:1::5',
+    '2606:1a40:1::11',
+    '185.228.168.9',
+    '185.228.169.9',
+    '185.228.168.10',
+    '185.228.169.11',
+    '185.228.168.168',
+    '185.228.169.168',
+    '2a0d:2a00:1::',
+    '2a0d:2a00:1::1',
+    '2a0d:2a00:1::2',
+    '2a0d:2a00:2::',
+    '2a0d:2a00:2::1',
+    '2a0d:2a00:2::2',
+    '77.88.8.8',
+    '77.88.8.1',
+    '77.88.8.88',
+    '77.88.8.2',
+    '77.88.8.7',
+    '77.88.8.3',
+    '2a02:6b8::feed:0ff',
+    '2a02:6b8:0:1::feed:0ff',
+    '2a02:6b8::feed:bad',
+    '2a02:6b8:0:1::feed:bad',
+    '2a02:6b8::feed:a11',
+    '2a02:6b8:0:1::feed:a11',
+    '156.154.70.1',
+    '156.154.71.1',
+    '156.154.70.2',
+    '156.154.71.2',
+    '2610:a1:1018::1',
+    '2610:a1:1019::1',
+    '194.242.2.2',
+    '194.242.2.3',
+    '194.242.2.4',
+    '194.242.2.5',
+    '194.242.2.6',
+    '194.242.2.9',
+    '2a07:e340::2',
+    '2a07:e340::3',
+    '2a07:e340::4',
+    '2a07:e340::5',
+    '2a07:e340::6',
+    '2a07:e340::9',
+    '74.82.42.42',
+    '2001:470:20::2',
+    '185.222.222.222',
+    '45.11.45.11',
+    '2a09::',
+    '2a11::',
+    '4.2.2.1',
+    '4.2.2.2',
+    '4.2.2.3',
+    '4.2.2.4',
+    '4.2.2.5',
+    '4.2.2.6',
+    '8.26.56.26',
+    '8.20.247.20',
+    '64.6.64.6',
+    '64.6.65.6',
+    '216.146.35.35',
+    '216.146.36.36',
+  ];
+  for (var i = 0; i < list.length; i++) commonDnsIps[canonicalIp(list[i])] = true;
+})();
+
+// 公共 DNS 域名关键字；host 包含任一关键字即视为公共 DNS
+var commonDnsKeywords = [
+  'alidns',
+  'doh.pub',
+  'dot.pub',
+  'dns.pub',
+  'dnspod',
+  'dns.baidu',
+  'cnnic',
+  'doh.360',
+  'dot.360',
+  'dns.360',
+  'onedns.net',
+  'quad101',
+  'twnic',
+  'dns.cloudflare',
+  'cloudflare-dns',
+  'one.one.one.one',
+  'dns.google',
+  'quad9',
+  'opendns',
+  'adguard',
+  'controld',
+  'cleanbrowsing',
+  'yandex',
+  'mullvad',
+  'ordns.he.net',
+  'dns.sb',
+  'doh.sb',
+  'comodo',
+  'nextdns',
+  'dns.apple',
+];
+
+function isCommonDnsKeyword(host) {
+  for (var i = 0; i < commonDnsKeywords.length; i++) {
+    if (host.indexOf(commonDnsKeywords[i]) !== -1) return true;
+  }
+  return false;
+}
+
+function canonicalIp(ip) {
+  if (typeof ip !== 'string' || ip.indexOf(':') === -1) return ip;
+  var halves = ip.trim().toLowerCase().split('::');
+  if (halves.length > 2) return ip;
+  var head = halves[0] ? halves[0].split(':') : [];
+  var tail = halves.length === 2 && halves[1] ? halves[1].split(':') : [];
+  var fill = 8 - head.length - tail.length;
+  if (halves.length === 2 ? fill < 1 : fill !== 0) return ip;
+  var groups = head.slice();
+  if (halves.length === 2) {
+    for (var f = 0; f < fill; f++) groups.push('0');
+  }
+  groups = groups.concat(tail);
+  for (var i = 0; i < groups.length; i++) {
+    if (!/^[0-9a-f]{1,4}$/.test(groups[i])) return ip;
+  }
+  var parts = [];
+  for (i = 0; i < groups.length; i++) parts.push(parseInt(groups[i], 16).toString(16));
+  var bestStart = -1;
+  var bestLength = 1;
+  for (var j = 0; j < 8; ) {
+    if (parts[j] !== '0') {
+      j++;
+      continue;
+    }
+    var end = j;
+    while (end < 8 && parts[end] === '0') end++;
+    if (end - j > bestLength) {
+      bestStart = j;
+      bestLength = end - j;
+    }
+    j = end;
+  }
+  if (bestStart < 0) return parts.join(':');
+  return parts.slice(0, bestStart).join(':') + '::' + parts.slice(bestStart + bestLength).join(':');
+}
+
+function isIpAddress(server) {
+  if (typeof server !== 'string') return false;
+  var value = server.trim();
+  if (value.length === 0) return false;
+  function isIpv4(str) {
+    var octets = str.split('.');
+    if (octets.length !== 4) return false;
+    for (var i = 0; i < octets.length; i++) {
+      if (!/^(?:0|[1-9]\d{0,2})$/.test(octets[i]) || Number(octets[i]) > 255) return false;
+    }
+    return true;
+  }
+  if (isIpv4(value)) return true;
+  var candidate = value;
+  if (candidate.charAt(0) === '[' && candidate.charAt(candidate.length - 1) === ']') {
+    candidate = candidate.slice(1, -1);
+  }
+  var zoneIndex = candidate.indexOf('%');
+  if (zoneIndex !== -1) {
+    var zone = candidate.slice(zoneIndex + 1);
+    if (zone.length === 0 || /[\s%]/.test(zone)) return false;
+    candidate = candidate.slice(0, zoneIndex);
+  }
+  if (candidate.indexOf(':') === -1) return false;
+  var sections = candidate.split('::');
+  if (sections.length > 2) return false;
+  function countGroups(section, allowIpv4Tail) {
+    if (section.length === 0) return 0;
+    var tokens = section.split(':');
+    var groups = 0;
+    for (var i = 0; i < tokens.length; i++) {
+      var token = tokens[i];
+      if (i === tokens.length - 1 && allowIpv4Tail && token.indexOf('.') !== -1) {
+        if (!isIpv4(token)) return null;
+        groups += 2;
+      } else if (/^[0-9a-fA-F]{1,4}$/.test(token)) {
+        groups += 1;
+      } else {
+        return null;
+      }
+    }
+    return groups;
+  }
+  if (sections.length === 2) {
+    var headGroups = countGroups(sections[0], false);
+    var tailGroups = countGroups(sections[1], true);
+    return headGroups !== null && tailGroups !== null && headGroups + tailGroups <= 7;
+  }
+  return countGroups(candidate, true) === 8;
+}
+
+function parseDnsAddress(dns) {
+  var value = String(dns == null ? '' : dns)
+    .trim()
+    .toLowerCase()
+    .split('#')[0]
+    .trim();
+  if (value.length === 0) return { host: '', port: '' };
+  var schemeMatch = value.match(/^([a-z][a-z0-9+.-]*):\/\//);
+  var rest = (schemeMatch ? value.slice(schemeMatch[0].length) : value).split(/[/?]/)[0];
+  rest = rest.slice(rest.lastIndexOf('@') + 1);
+  if (rest.length === 0) return { host: '', port: '' };
+  var bracketed = rest.match(/^\[([^\]]*)\](?::(\d+))?$/);
+  if (bracketed) return { host: canonicalIp(bracketed[1]), port: bracketed[2] || '53' };
+  if (rest.indexOf(':') === rest.lastIndexOf(':')) {
+    var parts = rest.split(':');
+    return { host: canonicalIp(parts[0]), port: parts[1] || '53' };
+  }
+  return { host: canonicalIp(rest), port: '53' };
+}
+
+function parseListenValue(listenValue) {
+  if (typeof listenValue !== 'string') return { host: '', port: '' };
+  var value = listenValue.trim().toLowerCase();
+  if (value.length === 0) return { host: '', port: '' };
+  var match = value.match(/^(?:\[([^\]]*)\]|([^:\]]*))(?::(\d+))?$/);
+  if (!match) return { host: '', port: '' };
+  return { host: canonicalIp((match[1] != null ? match[1] : match[2] || '').trim()), port: match[3] || '' };
+}
+
+function isLoopbackHost(host) {
+  if (typeof host !== 'string') return false;
+  if (host === 'localhost') return true;
+  function isLoopbackIpv4(address) {
+    return address.indexOf('127.') === 0 && isIpAddress(address);
+  }
+  if (isLoopbackIpv4(host)) return true;
+  if (host.indexOf(':') === -1) return false;
+  var zoneIndex = host.indexOf('%');
+  if (zoneIndex !== -1) {
+    if (zoneIndex === host.length - 1) return false;
+    host = host.slice(0, zoneIndex);
+  }
+  var lastColon = host.lastIndexOf(':');
+  var tail = host.slice(lastColon + 1);
+  var normalized = host;
+  if (tail.indexOf('.') !== -1) {
+    if (!isLoopbackIpv4(tail)) return false;
+    var octets = tail.split('.').map(Number);
+    var hexTail = ((octets[0] << 8) | octets[1]).toString(16) + ':' + ((octets[2] << 8) | octets[3]).toString(16);
+    normalized = host.slice(0, lastColon + 1) + hexTail;
+  }
+  normalized = canonicalIp(normalized);
+  return normalized === '::1' || /^::ffff:7f[0-9a-f]{2}:[0-9a-f]{1,4}$/.test(normalized);
+}
+
+function isLocalListenTarget(target, listen) {
+  if (!listen || listen.port.length === 0) return false;
+  if (target.host.length === 0 || target.port !== listen.port) return false;
+  if (target.host === listen.host) return true;
+  var listenHost = listen.host;
+  return (
+    isLoopbackHost(target.host) &&
+    (listenHost.length === 0 || listenHost === '0.0.0.0' || listenHost === '::' || isLoopbackHost(listenHost))
+  );
+}
+
+function isSingleLocalListenDns(dnsValue, listen) {
+  var dnsList = toNonEmptyList(dnsValue);
+  if (dnsList.length !== 1) return false;
+  return isLocalListenTarget(parseDnsAddress(dnsList[0]), listen);
+}
+
+function toNonEmptyList(raw) {
+  var list = Array.isArray(raw) ? raw : raw === undefined || raw === null ? [] : [raw];
+  var result = [];
+  for (var i = 0; i < list.length; i++) {
+    var value = list[i];
+    if (String(value == null ? '' : value).trim() !== '') {
+      result.push(typeof value === 'string' ? value.trim() : value);
+    }
+  }
+  return result;
+}
+
+function stripDnsSuffix(dns) {
+  var value = String(dns);
+  var hashIndex = value.indexOf('#');
+  if (hashIndex === -1) return value;
+  var prefix = value.slice(0, hashIndex).trim();
+  if (prefix.length === 0) return '';
+  var suffix = value.slice(hashIndex + 1).toLowerCase().trim();
+  if (suffix.indexOf('direct') !== -1 || suffix.indexOf('直连') !== -1) return prefix + '#DIRECT';
+  return prefix;
+}
+
+function normalizeDnsList(dnsValue) {
+  var list = toNonEmptyList(dnsValue);
+  var result = [];
+  for (var i = 0; i < list.length; i++) {
+    var dns = stripDnsSuffix(list[i]);
+    if (dns.length > 0) result.push(dns);
+  }
+  return result;
+}
+
+function shouldFilterDns(dns, listen) {
+  var value = String(dns == null ? '' : dns)
+    .trim()
+    .toLowerCase();
+  if (value.length === 0) return false;
+  if (value === 'system' || value === 'system://') return true;
+  var target = parseDnsAddress(value);
+  if (isLoopbackHost(target.host) || isLocalListenTarget(target, listen)) return true;
+  return (
+    target.host.length > 0 &&
+    (commonDnsIps[target.host] === true || isCommonDnsKeyword(target.host))
+  );
+}
+
+function hostSpecificity(pattern) {
+  if (pattern.indexOf('+.') === 0) return 2;
+  if (pattern.indexOf('.') === 0) return 1;
+  if (pattern.indexOf('*') !== -1) return 0;
+  return 3;
+}
+
+function matchDomainPattern(pattern, domains) {
+  pattern = String(pattern).toLowerCase();
+  var domainList = [];
+  if (typeof domains === 'string') {
+    domainList.push(domains.toLowerCase());
+  } else if (domains && typeof domains.length === 'number') {
+    for (var d = 0; d < domains.length; d++) domainList.push(String(domains[d]).toLowerCase());
+  }
+  if (pattern.indexOf('*') === -1 && pattern.indexOf('+.') !== 0 && pattern.indexOf('.') !== 0) {
+    for (var i = 0; i < domainList.length; i++) {
+      if (domainList[i] === pattern) return true;
+    }
+    return false;
+  }
+  if (pattern.indexOf('+.') === 0) {
+    var suffix = pattern.slice(2);
+    var dotted = '.' + suffix;
+    for (var j = 0; j < domainList.length; j++) {
+      var domain = domainList[j];
+      if (domain === suffix || domain.slice(-dotted.length) === dotted) return true;
+    }
+    return false;
+  }
+  if (pattern.indexOf('.') === 0) {
+    var suffix2 = pattern.slice(1);
+    var dotted2 = '.' + suffix2;
+    for (var k = 0; k < domainList.length; k++) {
+      var domain2 = domainList[k];
+      if (domain2 !== suffix2 && domain2.slice(-dotted2.length) === dotted2) return true;
+    }
+    return false;
+  }
+  var patternParts = pattern.split('.');
+  for (var m = 0; m < domainList.length; m++) {
+    var domainParts = domainList[m].split('.');
+    if (patternParts.length !== domainParts.length) continue;
+    var matched = true;
+    for (var p = 0; p < patternParts.length; p++) {
+      if (patternParts[p] !== '*' && patternParts[p] !== domainParts[p]) {
+        matched = false;
+        break;
+      }
+    }
+    if (matched) return true;
+  }
+  return false;
+}
+
+function createDomainMatcher(domains) {
+  var exact = Object.create(null);
+  var suffixes = Object.create(null);
+  var properSuffixes = Object.create(null);
+  var splitDomains = [];
+  var list = [];
+  if (typeof domains === 'string') list = [domains];
+  else if (Array.isArray(domains)) list = domains;
+  else if (domains && typeof domains === 'object') list = Object.keys(domains);
+  for (var i = 0; i < list.length; i++) {
+    var domain = String(list[i]).toLowerCase();
+    if (exact[domain]) continue;
+    exact[domain] = true;
+    var parts = domain.split('.');
+    splitDomains.push(parts);
+    suffixes[domain] = true;
+    for (var j = 1; j < parts.length; j++) {
+      var suffix = parts.slice(j).join('.');
+      suffixes[suffix] = true;
+      properSuffixes[suffix] = true;
+    }
+  }
+  var wildcardIndex = null;
+  function candidatesOf(key) {
+    if (!wildcardIndex) {
+      wildcardIndex = Object.create(null);
+      for (var a = 0; a < splitDomains.length; a++) {
+        var parts = splitDomains[a];
+        for (var b = 0; b <= parts.length; b++) {
+          var indexKey = parts.length + ':' + parts.slice(b).join('.');
+          if (!wildcardIndex[indexKey]) wildcardIndex[indexKey] = [];
+          wildcardIndex[indexKey].push(parts);
+        }
+      }
+    }
+    return wildcardIndex[key] || [];
+  }
+  return function (rawPattern) {
+    var pattern = String(rawPattern).toLowerCase();
+    if (pattern.indexOf('+.') === 0) return suffixes[pattern.slice(2)] === true;
+    if (pattern.indexOf('.') === 0) return properSuffixes[pattern.slice(1)] === true;
+    if (pattern.indexOf('*') === -1) return exact[pattern] === true;
+    var patternParts = pattern.split('.');
+    var lastStar = patternParts.lastIndexOf('*');
+    var key = patternParts.length + ':' + patternParts.slice(lastStar + 1).join('.');
+    var candidates = candidatesOf(key);
+    for (var c = 0; c < candidates.length; c++) {
+      var parts = candidates[c];
+      var matched = true;
+      for (var p = 0; p < patternParts.length; p++) {
+        if (patternParts[p] !== '*' && patternParts[p] !== parts[p]) {
+          matched = false;
+          break;
+        }
+      }
+      if (matched) return true;
+    }
+    return false;
+  };
+}
+
+function createHostFinder(hostEntries) {
+  var exact = Object.create(null);
+  var plus = Object.create(null);
+  var dot = Object.create(null);
+  var wildcards = [];
+  for (var i = 0; i < hostEntries.length; i++) {
+    var entry = hostEntries[i];
+    var pattern = String(entry[0]).toLowerCase();
+    var level = hostSpecificity(pattern);
+    if (level === 0) {
+      wildcards.push(entry);
+      continue;
+    }
+    var map;
+    var key;
+    if (level === 3) {
+      map = exact;
+      key = pattern;
+    } else if (level === 2) {
+      map = plus;
+      key = pattern.slice(2);
+    } else {
+      map = dot;
+      key = pattern.slice(1);
+    }
+    if (!map[key]) map[key] = { entry: entry, index: i };
+  }
+  function firstOf(map, keys) {
+    var found = null;
+    for (var k = 0; k < keys.length; k++) {
+      var item = map[keys[k]];
+      if (item && (!found || item.index < found.index)) found = item;
+    }
+    return found ? found.entry : null;
+  }
+  return function (domain) {
+    var exactEntry = exact[domain];
+    if (exactEntry) return exactEntry.entry;
+    var parts = domain.split('.');
+    var suffixes = [];
+    for (var s = 0; s < parts.length; s++) suffixes.push(parts.slice(s).join('.'));
+    var found = firstOf(plus, suffixes);
+    if (found) return found;
+    found = firstOf(dot, suffixes.slice(1));
+    if (found) return found;
+    for (var w = 0; w < wildcards.length; w++) {
+      if (matchDomainPattern(wildcards[w][0], domain)) return wildcards[w];
+    }
+    return null;
+  };
+}
+
+function applyHostsToProxies(proxies, hosts) {
+  if (!hosts || typeof hosts !== 'object') return proxies;
+  var entries = [];
+  var hostEntries = objectEntries(hosts);
+  for (var e = 0; e < hostEntries.length; e++) {
+    var key = hostEntries[e][0];
+    var value = hostEntries[e][1];
+    if ((typeof value === 'string' && value.length > 0) || (Array.isArray(value) && value.length > 0)) {
+      entries.push([key, value]);
+    }
+  }
+  entries.sort(function (a, b) {
+    return hostSpecificity(b[0]) - hostSpecificity(a[0]);
+  });
+  if (entries.length === 0) return proxies;
+  function targetOf(value) {
+    if (Array.isArray(value)) {
+      for (var i = 0; i < value.length; i++) {
+        if (typeof value[i] === 'string' && value[i].length > 0) return value[i];
+      }
+      return null;
+    }
+    return typeof value === 'string' && value.length > 0 ? value : null;
+  }
+  var findHost = createHostFinder(entries);
+  var resolveCache = Object.create(null);
+  function resolve(server) {
+    if (Object.prototype.hasOwnProperty.call(resolveCache, server)) return resolveCache[server];
+    var seen = Object.create(null);
+    var current = server.toLowerCase();
+    var result = server;
+    while (!seen[current]) {
+      seen[current] = true;
+      var entry = findHost(current);
+      var target = entry && targetOf(entry[1]);
+      if (!target) break;
+      result = target;
+      current = target.toLowerCase();
+    }
+    resolveCache[server] = result;
+    return result;
+  }
+  var mapped = [];
+  for (var p = 0; p < proxies.length; p++) {
+    var proxy = proxies[p];
+    if (!proxy || typeof proxy !== 'object' || typeof proxy.server !== 'string') {
+      mapped.push(proxy);
+      continue;
+    }
+    var server = resolve(proxy.server);
+    if (server === proxy.server) {
+      mapped.push(proxy);
+      continue;
+    }
+    var copy = Object.assign({}, proxy);
+    copy.server = server;
+    mapped.push(copy);
+  }
+  return mapped;
+}
+
+function collectProxyDomains(proxies) {
+  var result = [];
+  var seen = Object.create(null);
+  for (var i = 0; i < proxies.length; i++) {
+    var proxy = proxies[i];
+    if (!proxy || typeof proxy.server !== 'string') continue;
+    var server = proxy.server.toLowerCase();
+    if (isIpAddress(server) || seen[server]) continue;
+    seen[server] = true;
+    result.push(server);
+  }
+  return result;
+}
+
+function simplifyDomainPolicy(policy) {
+  var result = {};
+  var patternKeys = Object.create(null);
+  var root = { suffix: '', depth: 0, tld: '', leaf: null, children: Object.create(null) };
+  var policyKeys = Object.keys(policy);
+  for (var k = 0; k < policyKeys.length; k++) {
+    var domain = policyKeys[k];
+    var dns = policy[domain];
+    if (domain.indexOf('+.') === 0 || domain.indexOf('.') === 0 || domain.indexOf('*') !== -1) {
+      patternKeys[domain] = true;
+      result[domain] = dns;
+      continue;
+    }
+    var dnsKey = JSON.stringify(Array.isArray(dns) ? dns.slice().sort() : dns);
+    var labels = domain.split('.');
+    var node = root;
+    for (var i = labels.length - 1; i >= 0; i--) {
+      var label = labels[i];
+      var child = node.children[label];
+      if (!child) {
+        child = {
+          suffix: node.depth === 0 ? label : label + '.' + node.suffix,
+          depth: node.depth + 1,
+          tld: node.depth === 0 ? label : node.tld,
+          leaf: null,
+          children: Object.create(null),
+        };
+        node.children[label] = child;
+      }
+      node = child;
+    }
+    node.leaf = { domain: domain, dns: dns, dnsKey: dnsKey };
+  }
+  function mergeSummaries(summaries) {
+    var count = 0;
+    var key = null;
+    var dns;
+    var mixed = false;
+    for (var i = 0; i < summaries.length; i++) {
+      var summary = summaries[i];
+      if (summary.count === 0) continue;
+      if (count === 0) {
+        count = summary.count;
+        key = summary.key;
+        dns = summary.dns;
+        mixed = summary.mixed;
+      } else {
+        mixed = mixed || summary.mixed || key !== summary.key;
+        count += summary.count;
+      }
+    }
+    return { count: count, key: key, dns: dns, mixed: mixed };
+  }
+  function summarize(node) {
+    var childKeys = Object.keys(node.children);
+    var childSummaries = [];
+    for (var i = 0; i < childKeys.length; i++) childSummaries.push(summarize(node.children[childKeys[i]]));
+    node.childrenSummary = mergeSummaries(childSummaries);
+    var ownSummary = node.leaf
+      ? { count: 1, key: node.leaf.dnsKey, dns: node.leaf.dns, mixed: false }
+      : { count: 0, key: null, dns: undefined, mixed: false };
+    node.summary = mergeSummaries([ownSummary, node.childrenSummary]);
+    return node.summary;
+  }
+  function emit(node) {
+    if (node.leaf) result[node.leaf.domain] = node.leaf.dns;
+    var cs = node.childrenSummary;
+    var suffixKey = '.' + node.suffix;
+    var canMerge =
+      cs.count >= 2 &&
+      !cs.mixed &&
+      (node.depth >= 3 || (node.depth === 2 && node.tld.length !== 2)) &&
+      !patternKeys[suffixKey];
+    if (canMerge) {
+      result[suffixKey] = cs.dns;
+      return;
+    }
+    var childKeys = Object.keys(node.children);
+    for (var i = 0; i < childKeys.length; i++) emit(node.children[childKeys[i]]);
+  }
+  summarize(root);
+  var rootKeys = Object.keys(root.children);
+  for (var r = 0; r < rootKeys.length; r++) emit(root.children[rootKeys[r]]);
+  return result;
+}
+
+function applyNodeDomainDns(config, originalDns, originalHosts, originalProxies) {
+  if (!Array.isArray(originalProxies) || originalProxies.length === 0) return;
+  if (!originalDns || typeof originalDns !== 'object') originalDns = {};
+
+  var listen = parseListenValue(originalDns['listen']);
+  var proxyServerNameservers = toNonEmptyList(originalDns['proxy-server-nameserver']);
+  var policyEntries = objectEntries(
+    Object.assign({}, originalDns['nameserver-policy'], originalDns['proxy-server-nameserver-policy']),
+  );
+
+  var originalProxyDomains = collectProxyDomains(originalProxies);
+  var isOriginalProxyDomain = createDomainMatcher(originalProxyDomains);
+
+  var shouldRewriteByProxyNameserver = isSingleLocalListenDns(proxyServerNameservers, listen);
+  var shouldRewriteByPolicy = false;
+  for (var i = 0; i < policyEntries.length; i++) {
+    if (isOriginalProxyDomain(policyEntries[i][0]) && isSingleLocalListenDns(policyEntries[i][1], listen)) {
+      shouldRewriteByPolicy = true;
+      break;
+    }
+  }
+  var shouldRewriteByHosts =
+    proxyServerNameservers.length === 0 || shouldRewriteByProxyNameserver || shouldRewriteByPolicy;
+
+  var mappedProxies = shouldRewriteByHosts ? applyHostsToProxies(originalProxies, originalHosts) : originalProxies;
+  config.proxies = mappedProxies;
+
+  var proxyDomains = collectProxyDomains(mappedProxies);
+  var matchProxyDomain = createDomainMatcher(proxyDomains);
+
+  var privateDns = [];
+  var seenDns = Object.create(null);
+  var combinedDns = normalizeDnsList(originalDns['nameserver']).concat(normalizeDnsList(proxyServerNameservers));
+  for (var d = 0; d < combinedDns.length; d++) {
+    var dnsItem = combinedDns[d];
+    if (seenDns[dnsItem]) continue;
+    if (shouldFilterDns(dnsItem, listen)) continue;
+    seenDns[dnsItem] = true;
+    privateDns.push(dnsItem);
+  }
+
+  var nodeDomainPolicies = {};
+  for (var p = 0; p < policyEntries.length; p++) {
+    var domain = policyEntries[p][0];
+    var dns = policyEntries[p][1];
+    if (!matchProxyDomain(domain) || dns == null) continue;
+    var dnsList = normalizeDnsList(dns);
+    if (dnsList.length === 0) continue;
+    var hasLocalListen = false;
+    for (var l = 0; l < dnsList.length; l++) {
+      if (isLocalListenTarget(parseDnsAddress(dnsList[l]), listen)) {
+        hasLocalListen = true;
+        break;
+      }
+    }
+    if (hasLocalListen) continue;
+    nodeDomainPolicies[domain] = Array.isArray(dns) ? dnsList : dnsList[0];
+  }
+
+  if (privateDns.length > 0) {
+    var coveredPatterns = Object.keys(nodeDomainPolicies);
+    for (var c = 0; c < proxyDomains.length; c++) {
+      var proxyDomain = proxyDomains[c];
+      var covered = false;
+      for (var cp = 0; cp < coveredPatterns.length; cp++) {
+        if (matchDomainPattern(coveredPatterns[cp], proxyDomain)) {
+          covered = true;
+          break;
+        }
+      }
+      if (!covered) nodeDomainPolicies[proxyDomain] = privateDns;
+    }
+  }
+
+  var matchedPolicyDomains = Object.keys(nodeDomainPolicies);
+  var isAllProxyDomainsCovered = proxyDomains.length === matchedPolicyDomains.length;
+  if (isAllProxyDomainsCovered) {
+    for (var md = 0; md < matchedPolicyDomains.length; md++) {
+      if (proxyDomains.indexOf(matchedPolicyDomains[md].toLowerCase()) === -1) {
+        isAllProxyDomainsCovered = false;
+        break;
+      }
+    }
+  }
+  var proxyServerPolicy = isAllProxyDomainsCovered
+    ? simplifyDomainPolicy(nodeDomainPolicies)
+    : nodeDomainPolicies;
+  if (Object.keys(proxyServerPolicy).length > 0) {
+    config.dns['proxy-server-nameserver-policy'] = proxyServerPolicy;
+  }
+
+  var originalFakeIpFilter = toNonEmptyList(originalDns['fake-ip-filter']);
+  var currentFakeIpFilter = Array.isArray(config.dns['fake-ip-filter']) ? config.dns['fake-ip-filter'] : [];
+  for (var f = 0; f < originalFakeIpFilter.length; f++) {
+    var filterPattern = originalFakeIpFilter[f];
+    if (matchProxyDomain(filterPattern) && currentFakeIpFilter.indexOf(filterPattern) === -1) {
+      currentFakeIpFilter.push(filterPattern);
+    }
+  }
+  config.dns['fake-ip-filter'] = currentFakeIpFilter;
 }
