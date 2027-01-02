@@ -214,24 +214,18 @@ function main(config) {
   var FILTER_US =
     '(?i)美|波特兰|达拉斯|俄勒冈|凤凰城|费利蒙|硅谷|拉斯维加斯|洛杉矶|圣何塞|圣克拉拉|西雅图|芝加哥|US|United States';
   var EXCLUDE_US = '(?i)XSUS|Telus|ATPlus';
-  // 倍率 / 家宽分类（借自 AIsouler/MyClash）：
-  // low 先排除「剩|期」信息行与「客户端|软件|下载」类名称；high 匹配 2x 及以上；home 匹配家宽 / 原生 IP
-  var FILTER_LOW =
-    '(?i)(^(?!.*(?:剩|期)).*(?:(?<![\\d.])0(\\.[0-5]|[*×✕✖⨯⨉x倍]))|(?:[*×✕✖⨯⨉x]0(?:\\s|$))|^(?!.*(?:客户端|软件)).*下载|低倍|实验性|(?<![A-Za-z])free(?![A-Za-z]))';
-  var FILTER_HIGH =
-    '(?i)(?:[*×✕✖⨯⨉x](?:[2-9]\\d*|[1-9]\\d+)(?:\\.\\d+)?)|(?:(?<![\\d.])(?:[2-9]\\d*|[1-9]\\d+)(?:\\.\\d+)?(?:倍|[*×✕✖⨯⨉x]))';
-  var FILTER_HOME = '(?i)(家宽|住宅|原生\\s*IP|家庭宽带|\\bISP\\b|\\bRES\\b|residential)';
 
   config['proxy-groups'] = [
     // 节点选择：
     selectGroup('Proxies', 'Proxy.png', {
-      proxies: ['Low-rate', 'JP', 'TW', 'HK', 'SG', 'US', 'Low-multiplier', 'High-multiplier', 'Home-IP'],
+      // Low-rate 放末尾：filter 匹配不到节点时它是空组（empty-fallback = REJECT），不能当默认项
+      proxies: ['JP', 'TW', 'HK', 'SG', 'US', 'Low-rate'],
       'include-all': true,
       'exclude-type': EXCLUDE_TYPE,
     }),
     // 常用切换分组：
     selectGroup('CDN/DL-Global', 'Download.png', {
-      proxies: ['Low-rate', 'Low-multiplier', 'Proxies', 'PASS', 'DIRECT', 'JP', 'US', 'TW', 'HK', 'SG'],
+      proxies: ['Proxies', 'PASS', 'DIRECT', 'JP', 'US', 'TW', 'HK', 'SG', 'Low-rate'],
       'include-all': true,
       'exclude-type': EXCLUDE_TYPE,
     }),
@@ -260,22 +254,6 @@ function main(config) {
       'include-all': true,
       filter: '(?i)X]',
       'exclude-filter': EXCLUDE_XSUS,
-      'exclude-type': EXCLUDE_TYPE,
-    }),
-    // 倍率 / 家宽分类组（按节点名解析，不依赖订阅命名约定）：
-    selectGroup('Low-multiplier', 'Available.png', {
-      'include-all': true,
-      filter: FILTER_LOW,
-      'exclude-type': EXCLUDE_TYPE,
-    }),
-    selectGroup('High-multiplier', 'Airport.png', {
-      'include-all': true,
-      filter: FILTER_HIGH,
-      'exclude-type': EXCLUDE_TYPE,
-    }),
-    selectGroup('Home-IP', 'Home.png', {
-      'include-all': true,
-      filter: FILTER_HOME,
       'exclude-type': EXCLUDE_TYPE,
     }),
     // 地区节点选择：每个地区一个 select，首个成员是该地区的 url-test 自动选择组（hidden），
@@ -322,7 +300,7 @@ function main(config) {
     }),
     // 不常用切换分组：
     selectGroup('AI', 'AI.png', {
-      proxies: ['US', 'JP', 'TW', 'HK', 'SG', 'Proxies', 'Home-IP'],
+      proxies: ['US', 'JP', 'TW', 'HK', 'SG', 'Proxies'],
       'include-all': true,
       'exclude-type': EXCLUDE_TYPE,
     }),
@@ -332,10 +310,10 @@ function main(config) {
       'exclude-type': EXCLUDE_TYPE,
     }),
     selectGroup('Amazon', 'Amazon.png', {
-      proxies: ['Proxies', 'JP', 'US', 'HK', 'TW', 'SG', 'Home-IP'],
+      proxies: ['Proxies', 'JP', 'US', 'HK', 'TW', 'SG'],
     }),
     selectGroup('Netflix', 'Netflix.png', {
-      proxies: ['Proxies', 'JP', 'TW', 'HK', 'SG', 'US', 'Home-IP'],
+      proxies: ['Proxies', 'JP', 'TW', 'HK', 'SG', 'US'],
     }),
     // 已停用：WeTV / Viki / YOUKU
     selectGroup('ABEMA', 'AbemaTV.png', {
