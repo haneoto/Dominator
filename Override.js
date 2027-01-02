@@ -313,10 +313,6 @@ function main(config) {
       proxies: ['Proxies', 'SG', 'JP', 'TW', 'HK', 'US'],
       'include-all': true,
     }),
-    selectGroup('Reject', 'Reject.png', {
-      proxies: ['REJECT', 'PASS'],
-      // PASS 为跳过策略，忽略本项规则继续向下查询。Clash.Meta（mihomo）内核专属特性。
-    }),
   ];
 
   // GLOBAL：替代内核内置 GLOBAL 以设置图标；成员由上方分组自动生成，增删分组无需手动同步。
@@ -370,14 +366,6 @@ function main(config) {
     Region_CN: {
       url: 'https://raw.githubusercontent.com/haneoto/Dominator/master/Ruleset/Region_CN.list',
       path: './ruleset/Region_CN.list',
-      behavior: 'classical',
-      interval: 86400,
-      format: 'text',
-      type: 'http',
-    },
-    Cluster_Reject: {
-      url: 'https://raw.githubusercontent.com/Cats-Team/AdRules/main/adrules.list',
-      path: './ruleset/Cluster_Reject.list',
       behavior: 'classical',
       interval: 86400,
       format: 'text',
@@ -519,10 +507,8 @@ function main(config) {
     'RULE-SET,Personal_Direct,DIRECT',
     'RULE-SET,Personal_Reject,REJECT',
     'RULE-SET,Personal_Proxy,Proxies',
-    // 拦截：
-    'RULE-SET,Cluster_Reject,Reject',
-    // https://github.com/Cats-Team/AdRules
-    'GEOSITE,category-httpdns-cn,Reject',
+    // 拦截（仅 HTTPDNS，不含去广告）：
+    'GEOSITE,category-httpdns-cn,REJECT',
     // https://github.com/MetaCubeX/meta-rules-dat/blob/meta/geo/geosite/classical/category-httpdns-cn.list
     // 直连：
     'RULE-SET,Cluster_Local,DIRECT',

@@ -7,7 +7,6 @@
 - **[ACL4SSR](https://github.com/ACL4SSR/ACL4SSR/tree/master/Clash)**
 - **[ConnersHua](https://github.com/ConnersHua/RuleGo/tree/master/Surge/Ruleset)**
 - **[SunsetMkt](https://github.com/SunsetMkt/anti-ip-attribution)**
-- **[Cats-Team](https://github.com/Cats-Team/AdRules)**
 - **[blackmatrix7](https://github.com/blackmatrix7/ios_rule_script/tree/master/rule/Clash)**
 
 ### 知识库
