@@ -592,7 +592,6 @@ function main(config) {
     // 常见非大陆站点域名，清单：https://github.com/MetaCubeX/meta-rules-dat/blob/meta/geo/geosite/classical/geolocation-!cn.list
     // 'GEOIP,CN,DIRECT,no-resolve',
     // GEOIP,CN 后面如果加上 no-resolve 只匹配纯 IP 请求，不解析域名。不加 no-resolve 会对域名解析后查询。
-    // 如使用精简版 GeoIP-CN 数据库（https://github.com/Hackl0us/GeoIP2-CN），应确保配置和规则集中未使用其他 GeoIP 规则（如：geoip:telegram）。
     'GEOIP,CN,DIRECT',
     'MATCH,Proxies',
     // 兜底策略 = 代理
