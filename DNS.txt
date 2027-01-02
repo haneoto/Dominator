@@ -24,9 +24,6 @@ nameserverPolicy:
   geosite:cn,microsoft,apple:
     - quic://223.5.5.5:853
     - https://1.12.12.12/dns-query
-  rule-set:Personal_Direct,Region_CN:
-    - quic://223.5.5.5:853
-    - https://1.12.12.12/dns-query
 
 # 以上本地DNS分流仅对直连与非代理域名生效，代理域名直接走远程解析。
 
