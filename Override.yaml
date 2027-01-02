@@ -5,7 +5,11 @@
 
 dns!:
   prefer-h3: false
-  direct-nameserver-follow-policy: true  
+  direct-nameserver-follow-policy: true
+  nameserver-policy:
+    rule-set:Personal_Direct,Region_CN:
+      - quic://223.5.5.5:853
+      - https://1.12.12.12/dns-query
 
 # 其他应用界面内可设置的内容在应用内设置，避免被覆盖。
 
