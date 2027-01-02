@@ -162,7 +162,6 @@ function main(config) {
   // empty-fallback：include-all + filter 匹配不到节点（或过滤后为空）时的兜底，
   // 只能填单个 proxy 名（REJECT / DIRECT 等），不能填策略组；不填时内核缺省为 COMPATIBLE。
   var TEST_URL = 'https://captive.apple.com';
-  var EXCLUDE_TYPE = 'direct|reject|rejectdrop|pass|rematch|dns|compatible';
 
   function selectGroup(name, icon, extra) {
     var group = {
@@ -195,7 +194,6 @@ function main(config) {
       'max-failed-times': 3,
       'empty-fallback': 'REJECT',
       'include-all': true,
-      'exclude-type': EXCLUDE_TYPE,
       hidden: true,
       icon: ICON_BASE + icon,
     };
@@ -220,26 +218,22 @@ function main(config) {
       // Low-rate 放末尾：filter 匹配不到节点时它是空组（empty-fallback = REJECT），不能当默认项
       proxies: ['JP', 'TW', 'HK', 'SG', 'US', 'Low-rate'],
       'include-all': true,
-      'exclude-type': EXCLUDE_TYPE,
     }),
     // 常用切换分组：
     selectGroup('CDN/DL-Global', 'Download.png', {
       proxies: ['Proxies', 'PASS', 'DIRECT', 'JP', 'US', 'TW', 'HK', 'SG', 'Low-rate'],
       'include-all': true,
-      'exclude-type': EXCLUDE_TYPE,
     }),
     selectGroup('bilibili-CN/HMT', 'bilibili.png', {
       proxies: ['DIRECT', 'TW', 'HK', 'PASS'],
       'include-all': true,
       filter: '(?i)澳门|Macao|MO',
-      'exclude-type': EXCLUDE_TYPE,
     }),
     selectGroup('IQ', 'iQIYI.png', {
       proxies: ['TW', 'SG', 'HK'],
       'include-all': true,
       filter:
         '(?i)越南|Vietnam|泰国|Thailand|印度尼西亚|Indonesia|菲律宾|Philippines|马来西亚|Malaysia|文莱|Brunei|柬埔寨|Kampuchea|老挝|Laos|缅甸|Burma',
-      'exclude-type': EXCLUDE_TYPE,
     }),
     selectGroup('YouTube', 'YouTube.png', {
       proxies: ['Proxies', 'Low-rate', 'JP', 'TW', 'HK', 'SG', 'US'],
@@ -247,13 +241,11 @@ function main(config) {
     selectGroup('SNS-CN', 'Domestic.png', {
       proxies: ['DIRECT', 'Proxies', 'JP', 'TW', 'HK', 'SG', 'US'],
       'include-all': true,
-      'exclude-type': EXCLUDE_TYPE,
     }),
     selectGroup('Low-rate', 'Speedtest.png', {
       'include-all': true,
       filter: '(?i)X]',
       'exclude-filter': EXCLUDE_XSUS,
-      'exclude-type': EXCLUDE_TYPE,
     }),
     // 地区节点选择：每个地区一个 select，首个成员是该地区的 url-test 自动选择组（hidden），
     // 既能让该地区自动选最快，也能手动指定节点。
@@ -262,7 +254,6 @@ function main(config) {
       'include-all': true,
       filter: FILTER_JP,
       'exclude-filter': EXCLUDE_XSUS,
-      'exclude-type': EXCLUDE_TYPE,
       proxies: ['JP-自动选择'],
     }),
     autoGroup('TW-自动选择', 'Taiwan.png', FILTER_TW, EXCLUDE_XSUS),
@@ -270,7 +261,6 @@ function main(config) {
       'include-all': true,
       filter: FILTER_TW,
       'exclude-filter': EXCLUDE_XSUS,
-      'exclude-type': EXCLUDE_TYPE,
       proxies: ['TW-自动选择'],
     }),
     autoGroup('HK-自动选择', 'Hong_Kong.png', FILTER_HK, EXCLUDE_XSUS),
@@ -278,7 +268,6 @@ function main(config) {
       'include-all': true,
       filter: FILTER_HK,
       'exclude-filter': EXCLUDE_XSUS,
-      'exclude-type': EXCLUDE_TYPE,
       proxies: ['HK-自动选择'],
     }),
     autoGroup('SG-自动选择', 'Singapore.png', FILTER_SG, EXCLUDE_XSUS),
@@ -286,7 +275,6 @@ function main(config) {
       'include-all': true,
       filter: FILTER_SG,
       'exclude-filter': EXCLUDE_XSUS,
-      'exclude-type': EXCLUDE_TYPE,
       proxies: ['SG-自动选择'],
     }),
     autoGroup('US-自动选择', 'United_States.png', FILTER_US, EXCLUDE_US),
@@ -294,19 +282,16 @@ function main(config) {
       'include-all': true,
       filter: FILTER_US,
       'exclude-filter': EXCLUDE_US,
-      'exclude-type': EXCLUDE_TYPE,
       proxies: ['US-自动选择'],
     }),
     // 不常用切换分组：
     selectGroup('AI', 'AI.png', {
       proxies: ['US', 'JP', 'TW', 'HK', 'SG', 'Proxies'],
       'include-all': true,
-      'exclude-type': EXCLUDE_TYPE,
     }),
     selectGroup('Microsoft', 'Microsoft.png', {
       proxies: ['DIRECT', 'Proxies', 'JP', 'US', 'HK', 'TW', 'SG'],
       'include-all': true,
-      'exclude-type': EXCLUDE_TYPE,
     }),
     selectGroup('Amazon', 'Amazon.png', {
       proxies: ['Proxies', 'JP', 'US', 'HK', 'TW', 'SG'],
@@ -319,17 +304,14 @@ function main(config) {
       proxies: ['Proxies', 'JP'],
       'include-all': true,
       filter: FILTER_JP,
-      'exclude-type': EXCLUDE_TYPE,
     }),
     selectGroup('X', 'X.png', {
       proxies: ['Proxies', 'JP', 'TW', 'HK', 'US', 'SG'],
       'include-all': true,
-      'exclude-type': EXCLUDE_TYPE,
     }),
     selectGroup('Telegram', 'Telegram.png', {
       proxies: ['Proxies', 'SG', 'JP', 'TW', 'HK', 'US'],
       'include-all': true,
-      'exclude-type': EXCLUDE_TYPE,
     }),
     selectGroup('Reject', 'Reject.png', {
       proxies: ['REJECT', 'PASS'],
