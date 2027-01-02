@@ -1,10 +1,10 @@
-// FlClash 覆写脚本（适配 FlClash 最新版 / Concord 内核）
+// FlClash / Sparkle（Clash Party）覆写脚本，兼容 mihomo / Concord 内核
 // 入口为 main(config)，接收订阅配置对象并返回修改后的对象；脚本在订阅配置下载后、应用内覆写前执行。
 // 合并语义：对象用 Object.assign 合并，数组与需整体替换的对象直接赋值。
-// 注意：FlClash 应用内 DNS 等覆写项优先级高于本脚本。
+// 注意：应用内 DNS 覆写项优先级高于本脚本，在应用内设置 DNS 会覆盖此处配置。
 
 function main(config) {
-  // DNS：整体替换订阅中的 dns 对象（等价于原 YAML 的 dns!），写入 DNS.txt 的本地分流与上游设置
+  // DNS：整体替换订阅中的 dns 对象
   config.dns = {
     enable: true,
     ipv6: false,
@@ -77,9 +77,8 @@ function main(config) {
     },
   };
 
-  // 其他应用界面内可设置的内容在应用内设置，避免被覆盖。
 
-  // hosts!：整体替换为空对象
+  // hosts：整体替换为空对象
   config.hosts = {};
 
   // sniffer 深合并，skip-dst-address 数组整体替换
@@ -106,7 +105,7 @@ function main(config) {
 
   // 平时只用系统代理不用管 fake-ip 方面的设置，fake-ip 作用于 TUN（虚拟网卡）模式。
 
-  // 代理组图标：Koolson/Qure 彩色图标集（FlClash / mihomo 的 icon 字段接受图片 URL）
+  // 代理组图标：Koolson/Qure 彩色图标集（FlClash / Sparkle 的 icon 字段接受图片 URL）
   var ICON_BASE = 'https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/';
 
   config['proxy-groups'] = [
@@ -266,6 +265,7 @@ function main(config) {
   ];
 
   // GLOBAL：替代内核内置 GLOBAL 以设置图标；成员由上方分组自动生成，增删分组无需手动同步。
+  // hidden: true 使规则模式下隐藏，仅在全局模式下显示。
   var globalProxies = ['DIRECT', 'REJECT'];
   for (var i = 0; i < config['proxy-groups'].length; i++) {
     globalProxies.push(config['proxy-groups'][i].name);
