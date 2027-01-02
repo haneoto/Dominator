@@ -265,6 +265,16 @@ function main(config) {
     },
   ];
 
+  // GLOBAL：替代内核内置 GLOBAL 以设置图标；成员由上方分组自动生成，增删分组无需手动同步。
+  config['proxy-groups'].push({
+    name: 'GLOBAL',
+    type: 'select',
+    icon: ICON_BASE + 'Global.png',
+    hidden: true,
+    proxies: ['DIRECT', 'REJECT', ...config['proxy-groups'].map((group) => group.name)],
+    'include-all': true,
+  });
+
   // rule-providers 深合并：保留订阅中已有的其他 provider
   config['rule-providers'] = Object.assign({}, config['rule-providers'], {
     Personal_Direct: {

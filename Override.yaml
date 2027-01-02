@@ -310,6 +310,35 @@ proxy-groups:
       - REJECT
       - PASS
     # PASS为跳过策略，忽略本项规则继续向下查询。Clash.Meta（mihomo）内核专属特性。
+  # GLOBAL：替代内核内置 GLOBAL 以设置图标；增删或改名分组时需同步下方 proxies 列表。
+  - name: GLOBAL
+    icon: https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Global.png
+    hidden: true
+    type: select
+    proxies:
+      - DIRECT
+      - REJECT
+      - Proxies
+      - CDN/DL-Global
+      - bilibili-CN/HMT
+      - IQ
+      - YouTube
+      - SNS-CN
+      - Low-rate
+      - JP
+      - TW
+      - HK
+      - SG
+      - US
+      - AI
+      - Microsoft
+      - Amazon
+      - Netflix
+      - ABEMA
+      - X
+      - Telegram
+      - Reject
+    include-all: true
 
 rule-providers:
   Personal_Direct:
