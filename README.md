@@ -8,6 +8,7 @@
 - **[ConnersHua](https://github.com/ConnersHua/RuleGo/tree/master/Surge/Ruleset)**
 - **[SunsetMkt](https://github.com/SunsetMkt/anti-ip-attribution)**
 - **[blackmatrix7](https://github.com/blackmatrix7/ios_rule_script/tree/master/rule/Clash)**
+- **[Cats-Team](https://github.com/Cats-Team/AdRules)**
 
 ### 知识库
 
